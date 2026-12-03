@@ -1,0 +1,437 @@
+<title>Mesa · três caminhos</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@200;300;400;500;600&display=swap">
+<style>
+/* Página: três telas Hoje (mistura da Noite com a disposição dos Anéis), lado a lado no PC e em abas no celular. */
+:root{
+  --bg:#F6F5F1; --fg:#17161B; --fg-2:#5E5C66; --line:rgba(23,22,27,.1); --chip:#FFFFFF;
+  --font:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --num:"Outfit","Inter",ui-sans-serif,system-ui,sans-serif;
+  /* tela (sempre escura, como a C) */
+  --s-bg:#0B0B0D; --s-fg:#F3F2F5; --s-fg2:#A6A4AD; --s-fg3:#6E6C76; --glass:rgba(255,255,255,.06); --glass-b:rgba(255,255,255,.09);
+  --b1:#3442B8; --b2:#7E1C55; --rafael:#7B93FF; --kcal:#FF6B3D; --kcal2:#FF9D5C; --prot:#F0506E; --prot2:#FF7AC6; --agua:#1C7ED6; --agua2:#4DABF7; --carb:#F59F00; --fat:#9775FA;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0B0B0D;--fg:#F3F2F5;--fg-2:#A6A4AD;--line:rgba(255,255,255,.1);--chip:#1D1D21;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0B0B0D;--fg:#F3F2F5;--fg-2:#A6A4AD;--line:rgba(255,255,255,.1);--chip:#1D1D21;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);margin:0;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1240px;margin:0 auto;padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top h1{font-family:var(--num);font-weight:500;font-size:clamp(26px,4vw,38px);letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+header.top p{color:var(--fg-2);margin:0;max-width:62ch;line-height:1.5}
+.tabs{display:flex;gap:6px;margin:20px 0 18px;flex-wrap:wrap}
+.tabs button{font:500 14px var(--font);border:1px solid var(--line);background:var(--chip);color:var(--fg);padding:9px 14px;border-radius:999px;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.tabs button:focus-visible,.ph button:focus-visible{outline:2px solid var(--agua2);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;align-items:start}
+.col{display:flex;flex-direction:column;align-items:center;gap:14px;min-width:0}
+.col h2{font:600 16px var(--font);margin:0;text-align:center}
+.col .why{color:var(--fg-2);font-size:13.5px;line-height:1.5;text-align:center;margin:0;max-width:40ch}
+@media (max-width:1120px){.grid{grid-template-columns:minmax(0,1fr)}.col:not(.on){display:none}}
+@media (min-width:1121px){.tabs{display:none}}
+
+/* ---------- moldura e base escura comum ---------- */
+.ph{width:360px;max-width:100%;height:760px;border-radius:44px;padding:10px;background:#000;box-shadow:0 30px 70px -30px rgba(10,10,20,.5),0 0 0 1px rgba(255,255,255,.07) inset}
+.scr{height:100%;border-radius:35px;overflow:hidden auto;position:relative;scrollbar-width:none;background:var(--s-bg);color:var(--s-fg)}
+.scr::-webkit-scrollbar{display:none}
+.ph button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;color:inherit}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+.mesh{position:absolute;inset:0 0 auto;height:460px;pointer-events:none;overflow:hidden}
+.mesh i{position:absolute;border-radius:50%;filter:blur(55px);opacity:.55;animation:float 12s ease-in-out infinite alternate}
+.mesh i:nth-child(1){width:250px;height:250px;background:var(--b1);left:-70px;top:-50px}
+.mesh i:nth-child(2){width:230px;height:230px;background:var(--b2);right:-80px;top:60px;animation-duration:15s}
+.mesh i:nth-child(3){width:170px;height:170px;background:var(--agua);left:100px;top:240px;opacity:.28;animation-duration:18s}
+@keyframes float{to{transform:translate(30px,40px) scale(1.15)}}
+.pad{position:relative;padding:22px 18px 40px}
+.glass{background:var(--glass);border:1px solid var(--glass-b);border-radius:22px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.gtext{background:linear-gradient(90deg,#fff,var(--kcal2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hi{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.hi small{color:var(--s-fg2);font-size:12.5px}
+.hi b{display:block;font:500 20px var(--num);color:var(--s-fg);letter-spacing:-.01em}
+.who{display:flex}
+.who span{width:28px;height:28px;border-radius:50%;border:2px solid var(--s-bg);margin-left:-8px;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff}
+.days{display:flex;justify-content:space-between;padding:8px 6px;margin-bottom:18px}
+.days div{width:36px;text-align:center;font-size:10.5px;color:var(--s-fg3);font-weight:500}
+.days b{display:grid;place-items:center;width:32px;height:32px;margin:5px auto 0;border-radius:50%;font:500 14px var(--num);color:var(--s-fg2);position:relative}
+.days .on b{background:#fff;color:#0B0B0D;box-shadow:0 0 18px rgba(255,255,255,.35)}
+.days .past b::after{content:"";position:absolute;bottom:-6px;width:4px;height:4px;border-radius:50%;background:var(--rafael)}
+.ring circle{fill:none;stroke-linecap:round;transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)}
+.ring .tr{stroke:rgba(255,255,255,.07)}
+.ring .k{filter:drop-shadow(0 0 6px rgba(255,107,61,.55))}
+.ring .p{filter:drop-shadow(0 0 6px rgba(240,80,110,.55))}
+.ring .a{filter:drop-shadow(0 0 6px rgba(77,171,247,.6))}
+.rings{display:grid;place-items:center;position:relative}
+.center{position:absolute;text-align:center}
+.center .big{font-size:44px;font-weight:200;letter-spacing:-.03em;line-height:1}
+.center small{font-size:12px;color:var(--s-fg2)}
+.legend{display:flex;justify-content:center;gap:20px;font-size:11.5px;color:var(--s-fg2);margin:14px 0 18px}
+.legend b{display:block;font:500 17px var(--num);color:var(--s-fg);margin-top:2px}
+.legend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.glasses{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:18px}
+.glasses .gs{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+.g{width:14px;height:20px;border-radius:3px 3px 5px 5px;border:1.5px solid rgba(77,171,247,.35);position:relative;overflow:hidden;transition:.3s}
+.g::after{content:"";position:absolute;inset:auto 0 0;height:0;background:linear-gradient(var(--agua2),var(--agua));transition:height .45s cubic-bezier(.2,.8,.2,1)}
+.g.full{border-color:var(--agua2);box-shadow:0 0 8px rgba(77,171,247,.45)}
+.g.full::after{height:100%}
+.plus{border:0;width:42px;height:42px;border-radius:50%;background:linear-gradient(150deg,var(--agua2),var(--agua));color:#fff!important;font-size:22px;line-height:1;flex:none;box-shadow:0 8px 20px -6px rgba(28,126,214,.8)}
+.sec{font-size:13px;color:var(--s-fg2);font-weight:600;margin:0 2px 8px;display:flex;justify-content:space-between}
+.check{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;transition:.3s;border:1.5px solid rgba(255,255,255,.25)}
+.check svg{width:15px;height:15px;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .35s .05s}
+.done .check{background:var(--rafael);border-color:var(--rafael);box-shadow:0 0 14px rgba(123,147,255,.6)}
+.done .check svg{stroke-dashoffset:0}
+.wave{position:absolute;left:0;right:0;bottom:0;transition:height 1s cubic-bezier(.2,.8,.2,1);background:linear-gradient(var(--agua2),var(--agua))}
+.wave svg{position:absolute;top:-10px;left:0;width:200%;height:14px;animation:wv 3.2s linear infinite}
+.wave svg path{fill:var(--agua2)}
+.wave svg.b{animation-duration:5s;opacity:.5;top:-8px}
+@keyframes wv{to{transform:translateX(-50%)}}
+.toast{position:absolute;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff;font-size:13px;padding:10px 14px;border-radius:14px;white-space:nowrap;transition:.35s cubic-bezier(.2,.8,.2,1);pointer-events:none;z-index:9}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.pop{animation:pop .45s cubic-bezier(.3,1.6,.5,1);display:inline-block}
+@keyframes pop{40%{transform:scale(1.14)}}
+
+/* ---------- 1 · Aurora: os Anéis inteiros, com a pele da Noite ---------- */
+.V1 .tl{position:relative;padding-left:26px}
+.V1 .tl::before{content:"";position:absolute;left:8px;top:8px;bottom:8px;width:2px;background:linear-gradient(var(--rafael),rgba(123,147,255,.05))}
+.V1 .meal{display:flex;gap:10px;align-items:baseline;padding:11px 0;border:0;background:none;width:100%;text-align:left;position:relative}
+.V1 .meal::before{content:"";position:absolute;left:-23px;top:16px;width:12px;height:12px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:var(--s-bg);transition:.3s}
+.V1 .meal.done::before{background:var(--rafael);border-color:var(--rafael);box-shadow:0 0 12px rgba(123,147,255,.8)}
+.V1 .meal.now::before{border-color:var(--rafael);animation:pulse 1.8s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(123,147,255,.6)}100%{box-shadow:0 0 0 10px rgba(123,147,255,0)}}
+.V1 .meal .t{font:500 13px var(--num);color:var(--s-fg3);width:40px;flex:none}
+.V1 .meal .n{font-weight:600;font-size:15px}
+.V1 .meal .it{font-size:12.5px;color:var(--s-fg2);margin-top:2px}
+.V1 .meal .k{margin-left:auto;font-size:12.5px;color:var(--s-fg3);white-space:nowrap}
+.V1 .meal.done .n{color:var(--s-fg3)}
+
+/* ---------- 2 · Órbita: dois anéis + garrafa ao lado, linha do tempo em vidro ---------- */
+.V2 .top2{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:12px;align-items:center;margin-bottom:12px}
+.V2 .bottle{height:190px;border-radius:26px;position:relative;overflow:hidden;border:1.5px solid rgba(77,171,247,.45);box-shadow:0 0 24px -6px rgba(77,171,247,.5) inset}
+.V2 .bottle .lab{position:absolute;inset:12px 0 auto;text-align:center;z-index:2;font-size:11px;color:#fff;opacity:.9}
+.V2 .bottle .lab b{display:block;font:500 20px var(--num)}
+.V2 .bottle .plus{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:2;width:38px;height:38px;font-size:20px}
+.V2 .macro3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}
+.V2 .macro3 .glass{padding:10px 12px;border-radius:18px}
+.V2 .macro3 small{font-size:11px;color:var(--s-fg2)}
+.V2 .macro3 b{display:block;font:500 17px var(--num)}
+.V2 .macro3 i{display:block;height:3px;border-radius:9px;margin-top:6px;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.V2 .tl{position:relative;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+.V2 .tl::before{content:"";position:absolute;left:5px;top:18px;bottom:18px;width:2px;background:rgba(255,255,255,.08)}
+.V2 .meal{display:flex;gap:12px;align-items:center;padding:12px 14px;text-align:left;position:relative;transition:.3s}
+.V2 .meal::before{content:"";position:absolute;left:-19px;top:50%;margin-top:-5px;width:10px;height:10px;border-radius:50%;background:var(--s-bg);border:2px solid rgba(255,255,255,.25)}
+.V2 .meal.done::before{background:var(--rafael);border-color:var(--rafael)}
+.V2 .meal .t{font:500 12px var(--num);color:var(--s-fg3)}
+.V2 .meal .n{font-weight:600;font-size:15px}
+.V2 .meal .it{font-size:12px;color:var(--s-fg2);margin-top:2px}
+.V2 .meal.done{background:rgba(66,99,235,.14);border-color:rgba(123,147,255,.35)}
+.V2 .meal .check{margin-left:auto}
+.V2 .now{position:relative;padding:16px;border-radius:24px;background:linear-gradient(150deg,rgba(52,66,184,.6),rgba(126,28,85,.55));border:1px solid rgba(255,255,255,.14);box-shadow:0 18px 40px -18px rgba(126,28,85,.85)}
+.V2 .now::before{content:"";position:absolute;left:-21px;top:22px;width:14px;height:14px;border-radius:50%;background:var(--s-bg);border:2px solid var(--rafael);animation:pulse 1.8s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(123,147,255,.6)}100%{box-shadow:0 0 0 10px rgba(123,147,255,0)}}
+.V2 .now .t{font:500 12px var(--num);color:#C9CFFF}
+.V2 .now .n{font-size:20px;font-weight:600;margin:2px 0 10px}
+.V2 .now ul{margin:0 0 14px;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:13px;color:#E4E2EA}
+.V2 .now ul li{display:flex;justify-content:space-between;gap:10px}
+.V2 .now .go{display:flex;gap:6px}
+.V2 .now .go button{border:0;border-radius:14px;padding:11px 12px;font-weight:600;font-size:13.5px}
+.V2 .now .go .yes{flex:1;background:#fff;color:#17161B!important}
+.V2 .now .go .alt{background:rgba(255,255,255,.12);color:#fff}
+
+/* ---------- 3 · Maré: anéis no topo, folha de vidro sobe por cima, refeição da vez aberta ---------- */
+.V3 .hero3{padding:22px 18px 0;position:relative}
+.V3 .seg{display:flex;justify-content:space-between;padding:6px;border-radius:999px;margin-bottom:18px}
+.V3 .seg span{font:500 13px var(--num);color:var(--s-fg2);width:36px;height:36px;display:grid;place-items:center;border-radius:50%}
+.V3 .seg .on{background:#fff;color:#0B0B0D}
+.V3 .row3{display:flex;align-items:center;gap:16px}
+.V3 .row3 .side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.V3 .row3 .side div{font-size:11.5px;color:var(--s-fg2)}
+.V3 .row3 .side b{display:block;font:400 22px var(--num);color:var(--s-fg)}
+.V3 .row3 .side i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}
+.V3 .sheet{position:relative;margin-top:22px;border-radius:30px 30px 0 0;background:rgba(21,21,24,.72);border:1px solid var(--glass-b);border-bottom:0;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);padding:10px 16px 40px;min-height:420px}
+.V3 .sheet::before{content:"";display:block;width:38px;height:4px;border-radius:9px;background:rgba(255,255,255,.2);margin:0 auto 14px}
+.V3 .wbar{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.V3 .wtrack{flex:1;height:38px;border-radius:14px;position:relative;overflow:hidden;background:rgba(77,171,247,.1);border:1px solid rgba(77,171,247,.25)}
+.V3 .wtrack .wave{top:0;bottom:0;right:auto;height:auto!important;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.V3 .wtrack .wave svg{display:none}
+.V3 .wtrack span{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:12.5px;z-index:1}
+.V3 .tl{display:flex;flex-direction:column}
+.V3 .meal{display:flex;gap:12px;align-items:center;padding:12px 4px;border:0;border-bottom:1px solid rgba(255,255,255,.06);background:none;text-align:left;width:100%}
+.V3 .meal .t{font:500 13px var(--num);color:var(--s-fg3);width:40px;flex:none}
+.V3 .meal .n{font-weight:600;font-size:15px}
+.V3 .meal .it{font-size:12.5px;color:var(--s-fg2);margin-top:2px}
+.V3 .meal.done .n{color:var(--s-fg3)}
+.V3 .meal .check{margin-left:auto}
+.V3 .now{margin:8px 0 6px;padding:16px;border-radius:24px;background:linear-gradient(150deg,rgba(52,66,184,.55),rgba(126,28,85,.5));border:1px solid rgba(255,255,255,.12);box-shadow:0 18px 40px -18px rgba(126,28,85,.8)}
+.V3 .now .t{font:500 12px var(--num);color:#C9CFFF}
+.V3 .now .n{font-size:20px;font-weight:600;margin:2px 0 8px}
+.V3 .now ul{margin:0 0 12px;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;font-size:13px;color:#E4E2EA}
+.V3 .now ul li{display:flex;justify-content:space-between}
+.V3 .now .go{display:flex;gap:8px}
+.V3 .now .go button{flex:1;border:0;border-radius:14px;padding:12px;font-weight:600;font-size:14px}
+.V3 .now .go .yes{background:#fff;color:#17161B!important}
+.V3 .now .go .alt{background:rgba(255,255,255,.12);color:#fff}
+
+
+/* ---------- Órbita refinada: tudo mais fino, menor e com mais ar ---------- */
+.V2 .pad{padding:22px 20px 40px}
+.V2 .hi{margin-bottom:12px}
+.V2 .hi small{font-size:11.5px}
+.V2 .hi b{font-size:18px;font-weight:400}
+.V2 .who span{width:24px;height:24px;font-size:10px;border-width:1.5px}
+.V2 .days{background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0 2px;margin-bottom:14px}
+.V2 .days div{font-size:10px;width:32px}
+.V2 .days b{width:28px;height:28px;font-size:13px;font-weight:400;margin-top:4px}
+.V2 .days .on b{background:none;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.7)}
+.V2 .days .past b::after{bottom:-5px;width:3px;height:3px}
+.V2 .top2{grid-template-columns:minmax(0,1fr) 74px;gap:14px;margin-bottom:16px}
+.V2 .ring circle{stroke-width:6}
+.V2 .ring .k,.V2 .ring .p{filter:none}
+.V2 .center .big{font-size:30px!important;font-weight:200}
+.V2 .center small{font-size:11px}
+.V2 .bottle{height:150px;border-radius:22px;border:1px solid rgba(77,171,247,.35);box-shadow:none}
+.V2 .bottle .lab{font-size:10px;inset:10px 0 auto}
+.V2 .bottle .lab b{font-size:16px;font-weight:400}
+.V2 .bottle .plus{width:30px;height:30px;font-size:17px;bottom:8px;box-shadow:none}
+.V2 .macro3{gap:16px;margin-bottom:20px;padding:0 2px}
+.V2 .macro3 .glass{background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0;border-radius:0}
+.V2 .macro3 small{font-size:10.5px}
+.V2 .macro3 b{font-size:15px;font-weight:400}
+.V2 .macro3 i{height:2px;margin-top:6px;opacity:.9}
+.V2 .sec{font-size:11.5px;font-weight:500;letter-spacing:.02em;color:var(--s-fg3)}
+.V2 .tl{padding-left:16px;gap:6px}
+.V2 .tl::before{left:3px;width:1px;background:rgba(255,255,255,.08)}
+.V2 .meal{padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05);backdrop-filter:none;-webkit-backdrop-filter:none}
+.V2 .meal::before{left:-16px;width:7px;height:7px;margin-top:-3.5px;border-width:1.5px}
+.V2 .meal .n{font-size:14px;font-weight:500}
+.V2 .meal .it{font-size:11.5px}
+.V2 .meal .t{font-size:11px}
+.V2 .meal .check{width:22px;height:22px;border-width:1px}
+.V2 .meal .check svg{width:12px;height:12px}
+.V2 .meal.done{background:rgba(255,255,255,.015);border-color:rgba(255,255,255,.03);opacity:.65}
+.V2 .done .check{box-shadow:none}
+.V2 .now{padding:14px 14px 12px;border-radius:18px;background:radial-gradient(120% 90% at 0% 0%,rgba(52,66,184,.32),transparent 60%),rgba(255,255,255,.04);border:1px solid rgba(123,147,255,.28);box-shadow:none}
+.V2 .now::before{left:-18px;top:18px;width:9px;height:9px;border-width:1.5px}
+.V2 .now .t{font-size:10.5px;letter-spacing:.06em;color:#AEB8FF}
+.V2 .now .n{font-size:16px;font-weight:500;margin:3px 0 10px}
+.V2 .now ul{gap:5px;margin-bottom:12px;font-size:12.5px;color:var(--s-fg2)}
+.V2 .now ul li span:last-child{color:var(--s-fg)}
+.V2 .now .go{gap:4px;align-items:center}
+.V2 .now .go .yes{flex:none;padding:8px 18px;border-radius:999px;font-size:13px;font-weight:500}
+.V2 .now .go .alt{background:none;padding:8px 10px;font-size:12.5px;font-weight:400;color:var(--s-fg2)!important}
+
+/* anéis: número sempre no centro, qualquer tamanho */
+.V2 .rings{position:relative;width:100%;aspect-ratio:1;max-width:200px;justify-self:center}
+.V2 .rings svg{width:100%;height:100%}
+.V2 .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
+.V2 .center .big{font-size:28px!important;line-height:1;letter-spacing:-.02em}
+/* cartão da vez: borda em degradê da marca, fundo de vidro escuro */
+.V2 .now{border:1px solid transparent;background:
+  linear-gradient(160deg,rgba(28,28,34,.92),rgba(18,18,22,.92)) padding-box,
+  linear-gradient(135deg,rgba(123,147,255,.75),rgba(255,122,198,.55) 55%,rgba(255,157,92,.4)) border-box;
+  box-shadow:0 14px 36px -20px rgba(126,28,85,.9),0 0 0 0 transparent}
+.V2 .now .t{display:inline-block;padding:3px 8px;border-radius:999px;background:linear-gradient(90deg,rgba(123,147,255,.18),rgba(255,122,198,.16));color:#D5DBFF}
+.V2 .now .n{background:linear-gradient(90deg,#fff,#FFD1E8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.V2 .now ul li span:last-child{color:#F3F2F5;font-variant-numeric:tabular-nums}
+.V2 .now .go .yes{background:linear-gradient(135deg,#7B93FF,#B57CFF);color:#fff!important;box-shadow:0 6px 18px -8px rgba(123,147,255,.9)}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Noite + Anéis, em três caminhos</h1>
+    <p>A pele escura da C (brilho da marca ao fundo, vidro, números grandes) com a disposição da B (dias no topo, anéis, copos, linha do tempo). Toque nas refeições e na água: as três telas andam juntas.</p>
+  </header>
+  <div class="tabs" role="group" aria-label="Escolher caminho">
+    <button data-tab="0" aria-pressed="false">1 · Aurora</button>
+    <button data-tab="1" aria-pressed="true">2 · Órbita</button>
+    <button data-tab="2" aria-pressed="false">3 · Maré</button>
+  </div>
+  <div class="grid">
+    <!-- 1 -->
+    <section class="col">
+      <h2>1 · Aurora</h2>
+      <p class="why">A B inteira vestida com a C. Três anéis que brilham, copos que acendem, linha do tempo com a refeição da vez pulsando. A mais fiel às duas que você gostou.</p>
+      <div class="ph V1" data-v="1"><div class="scr"><div class="mesh"><i></i><i></i><i></i></div>
+        <div class="pad">
+          <div class="hi"><div><small>Quarta, 18 nov · treino 18:00</small><b>Bom dia, Rafael</b></div><div class="who"><span style="background:#4263EB">B</span><span style="background:#D6336C">L</span><span style="background:#E8590C">D</span></div></div>
+          <div class="days glass">
+            <div class="past">Seg<b>16</b></div><div class="past">Ter<b>17</b></div><div class="on">Qua<b>18</b></div><div>Qui<b>19</b></div><div>Sex<b>20</b></div><div>Sáb<b>21</b></div><div>Dom<b>22</b></div>
+          </div>
+          <div class="rings">
+            <svg class="ring" width="236" height="236" viewBox="0 0 236 236" style="transform:rotate(-90deg)">
+              <defs>
+                <linearGradient id="k1"><stop offset="0" stop-color="#FF6B3D"/><stop offset="1" stop-color="#FF9D5C"/></linearGradient>
+                <linearGradient id="p1"><stop offset="0" stop-color="#F0506E"/><stop offset="1" stop-color="#FF7AC6"/></linearGradient>
+                <linearGradient id="a1"><stop offset="0" stop-color="#1C7ED6"/><stop offset="1" stop-color="#4DABF7"/></linearGradient>
+              </defs>
+              <circle class="tr" cx="118" cy="118" r="106" stroke-width="14"/><circle class="k" data-ring="kcal" cx="118" cy="118" r="106" stroke="url(#k1)" stroke-width="14" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+              <circle class="tr" cx="118" cy="118" r="86" stroke-width="14"/><circle class="p" data-ring="prot" cx="118" cy="118" r="86" stroke="url(#p1)" stroke-width="14" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+              <circle class="tr" cx="118" cy="118" r="66" stroke-width="14"/><circle class="a" data-ring="agua" cx="118" cy="118" r="66" stroke="url(#a1)" stroke-width="14" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+            </svg>
+            <div class="center"><div class="big num gtext" data-bind="falta">0</div><small>kcal para fechar</small></div>
+          </div>
+          <div class="legend">
+            <div><i style="background:#FF6B3D"></i>kcal<b class="num" data-bind="kcal">0</b></div>
+            <div><i style="background:#F0506E"></i>proteína<b class="num"><span data-bind="prot">0</span> g</b></div>
+            <div><i style="background:#4DABF7"></i>água<b class="num"><span data-bind="litros">0</span> L</b></div>
+          </div>
+          <div class="glasses glass"><div class="gs" data-glasses></div><button class="plus" data-act="agua" aria-label="Mais um copo (250 ml)">+</button></div>
+          <div class="sec"><span>Refeições</span><span data-bind="feitas"></span></div>
+          <div class="tl" data-meals></div>
+        </div><div class="toast"></div></div></div>
+    </section>
+
+    <!-- 2 -->
+    <section class="col on">
+      <h2>2 · Órbita ✓ refinada</h2>
+      <p class="why">A escolhida, refinada: traços finos, números leves, menos caixas, e o cartão da refeição da vez mais discreto.</p>
+      <div class="ph V2" data-v="2"><div class="scr"><div class="mesh"><i></i><i></i><i></i></div>
+        <div class="pad">
+          <div class="hi"><div><small>Quarta, 18 nov · treino 18:00</small><b>Bom dia, Rafael</b></div><div class="who"><span style="background:#4263EB">B</span><span style="background:#D6336C">L</span><span style="background:#E8590C">D</span></div></div>
+          <div class="days glass">
+            <div class="past">Seg<b>16</b></div><div class="past">Ter<b>17</b></div><div class="on">Qua<b>18</b></div><div>Qui<b>19</b></div><div>Sex<b>20</b></div><div>Sáb<b>21</b></div><div>Dom<b>22</b></div>
+          </div>
+          <div class="top2">
+            <div class="rings">
+              <svg class="ring" viewBox="0 0 200 200" style="transform:rotate(-90deg)">
+                <defs>
+                  <linearGradient id="k2"><stop offset="0" stop-color="#FF6B3D"/><stop offset="1" stop-color="#FF9D5C"/></linearGradient>
+                  <linearGradient id="p2"><stop offset="0" stop-color="#F0506E"/><stop offset="1" stop-color="#FF7AC6"/></linearGradient>
+                </defs>
+                <circle class="tr" cx="100" cy="100" r="90" stroke-width="13"/><circle class="k" data-ring="kcal" cx="100" cy="100" r="90" stroke="url(#k2)" stroke-width="13" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+                <circle class="tr" cx="100" cy="100" r="70" stroke-width="13"/><circle class="p" data-ring="prot" cx="100" cy="100" r="70" stroke="url(#p2)" stroke-width="13" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+              </svg>
+              <div class="center"><div class="big num gtext" data-bind="kcal">0</div><small>de 2.200 kcal</small></div>
+            </div>
+            <div class="bottle"><div class="lab"><b class="num" data-bind="litros">0</b>de 3 L</div>
+              <div class="wave" data-wave style="height:0"><svg viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M0 7 Q25 0 50 7 T100 7 T150 7 T200 7 V14 H0Z"/></svg><svg class="b" viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M0 7 Q25 14 50 7 T100 7 T150 7 T200 7 V14 H0Z"/></svg></div>
+              <button class="plus" data-act="agua" aria-label="Mais um copo (250 ml)">+</button></div>
+          </div>
+          <div class="macro3">
+            <div class="glass"><small>Proteína</small><b class="num"><span data-bind="prot">0</span> g</b><i data-bar="prot" style="background:#F0506E;width:0"></i></div>
+            <div class="glass"><small>Carbo</small><b class="num"><span data-bind="carb">0</span> g</b><i data-bar="carb" style="background:#F59F00;width:0"></i></div>
+            <div class="glass"><small>Gordura</small><b class="num"><span data-bind="gord">0</span> g</b><i data-bar="gord" style="background:#9775FA;width:0"></i></div>
+          </div>
+          <div class="sec"><span>Refeições</span><span data-bind="feitas"></span></div>
+          <div class="tl" data-meals></div>
+        </div><div class="toast"></div></div></div>
+    </section>
+
+    <!-- 3 -->
+    <section class="col">
+      <h2>3 · Maré</h2>
+      <p class="why">Os anéis ficam no topo, sobre o brilho, e uma folha de vidro sobe por cima com o dia. A refeição da vez vem aberta, com os itens e um botão grande de “Comi”.</p>
+      <div class="ph V3" data-v="3"><div class="scr"><div class="mesh"><i></i><i></i><i></i></div>
+        <div class="hero3">
+          <div class="hi"><div><small>Quarta, 18 nov · treino 18:00</small><b>Bom dia, Rafael</b></div><div class="who"><span style="background:#4263EB">B</span><span style="background:#D6336C">L</span><span style="background:#E8590C">D</span></div></div>
+          <div class="seg glass"><span>16</span><span>17</span><span class="on">18</span><span>19</span><span>20</span><span>21</span><span>22</span></div>
+          <div class="row3">
+            <div class="rings">
+              <svg class="ring" width="170" height="170" viewBox="0 0 170 170" style="transform:rotate(-90deg)">
+                <defs>
+                  <linearGradient id="k3"><stop offset="0" stop-color="#FF6B3D"/><stop offset="1" stop-color="#FF9D5C"/></linearGradient>
+                  <linearGradient id="p3"><stop offset="0" stop-color="#F0506E"/><stop offset="1" stop-color="#FF7AC6"/></linearGradient>
+                  <linearGradient id="a3"><stop offset="0" stop-color="#1C7ED6"/><stop offset="1" stop-color="#4DABF7"/></linearGradient>
+                </defs>
+                <circle class="tr" cx="85" cy="85" r="76" stroke-width="11"/><circle class="k" data-ring="kcal" cx="85" cy="85" r="76" stroke="url(#k3)" stroke-width="11" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+                <circle class="tr" cx="85" cy="85" r="61" stroke-width="11"/><circle class="p" data-ring="prot" cx="85" cy="85" r="61" stroke="url(#p3)" stroke-width="11" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+                <circle class="tr" cx="85" cy="85" r="46" stroke-width="11"/><circle class="a" data-ring="agua" cx="85" cy="85" r="46" stroke="url(#a3)" stroke-width="11" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+              </svg>
+            </div>
+            <div class="side">
+              <div><i style="background:#FF6B3D"></i>kcal<b class="num"><span class="gtext" data-bind="kcal">0</span></b></div>
+              <div><i style="background:#F0506E"></i>proteína<b class="num"><span data-bind="prot">0</span> g</b></div>
+              <div><i style="background:#4DABF7"></i>água<b class="num"><span data-bind="litros">0</span> L</b></div>
+            </div>
+          </div>
+        </div>
+        <div class="sheet">
+          <div class="wbar">
+            <div class="wtrack"><div class="wave" data-wbar style="width:0"></div><span><b class="num"><span data-bind="litros">0</span> de 3 L</b><span data-bind="aguaCurta"></span></span></div>
+            <button class="plus" data-act="agua" aria-label="Mais um copo (250 ml)">+</button>
+          </div>
+          <div class="sec"><span>Seu dia</span><span data-bind="feitas"></span></div>
+          <div class="tl" data-meals></div>
+        </div>
+        <div class="toast"></div></div></div>
+    </section>
+  </div>
+</div>
+
+<script>
+// Dados de exemplo: um dia fictício do plano do Rafael
+const META = { kcal: 2200, prot: 160, carb: 230, gord: 70, agua: 3000 };
+const MEALS = [
+  { id: "cafe", t: "07:30", n: "Café da manhã", it: "Ovos mexidos, pão integral, kiwi", itens: [["Ovos", "3 un"], ["Pão integral", "2 fatias"], ["Kiwi", "1 un"]], kcal: 520, prot: 38, carb: 48, gord: 18 },
+  { id: "lanche", t: "10:30", n: "Lanche", it: "Iogurte natural, whey, aveia", itens: [["Iogurte natural", "170 g"], ["Whey", "30 g"], ["Aveia", "20 g"]], kcal: 260, prot: 30, carb: 22, gord: 5 },
+  { id: "almoco", t: "13:00", n: "Almoço", it: "Arroz, frango, abobrinha", itens: [["Arroz (pronto)", "150 g"], ["Peito de frango (cru)", "160 g"], ["Abobrinha", "100 g"]], kcal: 680, prot: 52, carb: 70, gord: 17 },
+  { id: "pre", t: "17:30", n: "Pré-treino", it: "Banana, pasta de amendoim", itens: [["Banana", "1 un"], ["Pasta de amendoim", "15 g"]], kcal: 280, prot: 9, carb: 34, gord: 11 },
+  { id: "jantar", t: "20:30", n: "Jantar", it: "Patinho, batata, salada", itens: [["Patinho (cru)", "150 g"], ["Batata", "200 g"], ["Salada", "à vontade"]], kcal: 460, prot: 31, carb: 56, gord: 19 },
+];
+const S = { ml: 1250, eaten: new Set(["cafe", "lanche"]) };
+const CHECK = '<span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>';
+const fmt = (n) => n.toLocaleString("pt-BR");
+const litros = (ml) => (ml / 1000).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+
+function mealsHTML(v) {
+  const now = MEALS.findIndex((m) => !S.eaten.has(m.id));
+  return MEALS.map((m, i) => {
+    if (v === "1") return `<button class="meal${i === now ? " now" : ""}" data-meal="${m.id}"><span class="t">${m.t}</span><div style="min-width:0"><div class="n">${m.n}</div><div class="it">${m.it}</div></div><span class="k num">${m.kcal}</span></button>`;
+    if (v === "2" && i === now) return `<div class="now"><div class="t">AGORA · ${m.t} · ${m.kcal} kcal</div><div class="n">${m.n}</div><ul>${m.itens.map(([a, b]) => `<li><span>${a}</span><span class="num">${b}</span></li>`).join("")}</ul><div class="go"><button class="yes" data-meal="${m.id}">Comi</button><button class="alt" data-act="parte">Só parte</button><button class="alt" data-act="trocar">Trocar</button></div></div>`;
+    if (v === "2") return `<button class="meal glass" data-meal="${m.id}"><div style="min-width:0"><div class="t">${m.t} · ${m.kcal} kcal</div><div class="n">${m.n}</div><div class="it">${m.it}</div></div>${CHECK}</button>`;
+    if (i === now) return `<div class="now"><div class="t">AGORA · ${m.t}</div><div class="n">${m.n}</div><ul>${m.itens.map(([a, b]) => `<li><span>${a}</span><span class="num">${b}</span></li>`).join("")}</ul><div class="go"><button class="yes" data-meal="${m.id}">Comi</button><button class="alt" data-act="parte">Só parte</button></div></div>`;
+    return `<button class="meal" data-meal="${m.id}"><span class="t">${m.t}</span><div style="min-width:0"><div class="n">${m.n}</div><div class="it">${m.it}</div></div>${CHECK}</button>`;
+  }).join("");
+}
+function renderMeals() { document.querySelectorAll("[data-meals]").forEach((el) => { el.innerHTML = mealsHTML(el.closest(".ph").dataset.v); }); }
+
+function update(flash) {
+  const tot = { kcal: 0, prot: 0, carb: 0, gord: 0 };
+  MEALS.forEach((m) => { if (S.eaten.has(m.id)) for (const k in tot) tot[k] += m[k]; });
+  const falta = META.agua - S.ml;
+  const val = {
+    kcal: fmt(tot.kcal), prot: tot.prot, carb: tot.carb, gord: tot.gord, litros: litros(S.ml),
+    falta: fmt(Math.max(0, META.kcal - tot.kcal)), feitas: `${S.eaten.size} de ${MEALS.length}`,
+    aguaCurta: falta > 0 ? `faltam ${litros(falta)} L` : "meta batida",
+  };
+  const pct = { kcal: tot.kcal / META.kcal, prot: tot.prot / META.prot, carb: tot.carb / META.carb, gord: tot.gord / META.gord, agua: S.ml / META.agua };
+  document.querySelectorAll("[data-bind]").forEach((el) => { el.textContent = val[el.dataset.bind]; });
+  document.querySelectorAll("[data-ring]").forEach((el) => el.setAttribute("stroke-dashoffset", 100 - Math.min(1, pct[el.dataset.ring]) * 100));
+  document.querySelectorAll("[data-bar]").forEach((el) => { el.style.width = Math.min(100, pct[el.dataset.bar] * 100) + "%"; });
+  document.querySelectorAll("[data-wave]").forEach((el) => { el.style.height = Math.min(100, pct.agua * 100) + "%"; });
+  document.querySelectorAll("[data-wbar]").forEach((el) => { el.style.width = Math.min(100, pct.agua * 100) + "%"; });
+  document.querySelectorAll("[data-glasses]").forEach((el) => {
+    el.innerHTML = Array.from({ length: META.agua / 250 }, (_, i) => `<span class="g${i < S.ml / 250 ? " full" : ""}"></span>`).join("");
+  });
+  document.querySelectorAll("[data-meal]").forEach((el) => el.classList.toggle("done", S.eaten.has(el.dataset.meal)));
+  if (flash) document.querySelectorAll(flash).forEach((el) => { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); });
+}
+function toast(msg) {
+  document.querySelectorAll(".toast").forEach((t) => { t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1800); });
+}
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.tab) {
+    document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    document.querySelectorAll(".col").forEach((c, i) => c.classList.toggle("on", i == b.dataset.tab));
+    return;
+  }
+  if (b.dataset.act === "agua") {
+    S.ml = Math.min(4000, S.ml + 250);
+    update("[data-bind=litros]");
+    toast(S.ml >= META.agua ? "Meta de água batida!" : `+250 ml · faltam ${litros(META.agua - S.ml)} L`);
+  }
+  if (b.dataset.act === "trocar") toast("Abre as opções desta refeição");
+  if (b.dataset.act === "parte") toast("Abre a ficha para desmarcar o que não comeu");
+  if (b.dataset.meal) {
+    const id = b.dataset.meal, had = S.eaten.has(id);
+    had ? S.eaten.delete(id) : S.eaten.add(id);
+    renderMeals(); update("[data-bind=kcal],[data-bind=falta]");
+    toast(had ? "Desmarcado" : `${MEALS.find((m) => m.id === id).n} marcado · Desfazer`);
+  }
+});
+renderMeals();
+requestAnimationFrame(() => update());
+</script>
