@@ -204,8 +204,21 @@ const arrastar = async (x0, y0, x1, y1) => {
 };
 const dia = () => p.getAttribute(".days [aria-current=date]", "data-d");
 ok((await dia()) === hoje, "abre em hoje");
+// desmarca o café (07:00) para ter uma refeição passada sem marcar
+if ((await reg("eaten", cafe)) === "1") { await p.click(`.tl [data-act=comi][data-m="${cafe}"]`); await pausa(200); }
 await arrastar(330, 600, 120, 610);
 await pausa(400);
+// antes de ver amanhã: se alguma refeição de hoje já passou sem marcar, a Mesa pergunta (depende da hora do teste)
+if (await p.isVisible("dialog.folha >> text=Antes de ver amanhã")) {
+  await shot("v3-13-antes-de-amanha");
+  const pend = await p.$$eval("dialog.folha .rows .row", (l) => l.length);
+  await p.click("dialog.folha [data-act=amanha-comi]");
+  await pausa(300);
+  ok(pend > 0 && (await dia()) === amanha && !(await p.isVisible("dialog.folha[open]")), "'comi como o plano' marca o que já passou e vai para amanhã");
+  await arrastar(120, 600, 330, 605); await pausa(400);
+  await arrastar(330, 600, 120, 610); await pausa(400);
+  ok(!(await p.isVisible("dialog.folha[open]")), "a pergunta não volta no mesmo dia");
+} else console.log("· sem refeição passada sem marcar agora: pergunta de amanhã não testada nesta hora");
 ok((await dia()) === amanha, "deslizar para a esquerda vai ao dia seguinte");
 ok((await p.isVisible("text=Planejado")) && !(await p.isVisible(".bottle")) && !(await p.isVisible(".now")), "dia futuro: planejado, sem garrafa nem cartão da vez");
 await shot("v3-12-amanha");

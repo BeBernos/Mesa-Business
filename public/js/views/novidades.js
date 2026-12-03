@@ -3,6 +3,10 @@
 
 export const NOVIDADES = [
   {
+    versao: "3.0.7", data: "2026-12-03", titulo: "Antes de ver amanhã",
+    itens: ["**Como foi hoje?** Ao passar para amanhã com alguma refeição de hoje que já passou sem marcar, a Mesa pergunta uma vez por dia: “Comi como o plano” marca tudo num toque, “Foi diferente” abre a refeição para ajustar e “Só quero espiar amanhã” deixa ver sem marcar nada. Nada fica travado."],
+  },
+  {
     versao: "3.0.6", data: "2026-12-03", titulo: "Comi também",
     itens: [
       "**Comi também:** comeu a refeição e mais alguma coisa (um doce, um pão, uma fruta, qualquer comida)? Na ficha, toque em “Comeu algo a mais?”, busque ou estime e pronto: a refeição continua contando e o extra soma nos anéis.",
