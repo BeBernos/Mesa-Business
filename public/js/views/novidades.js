@@ -2,6 +2,15 @@
 // Regra: TODA atualização sobe VERSAO e ganha uma entrada no topo de NOVIDADES (linguagem simples).
 
 export const NOVIDADES = [
+  {
+    versao: "3.0.6", data: "2026-12-03", titulo: "Comi também",
+    itens: [
+      "**Comi também:** comeu a refeição e mais alguma coisa (um doce, um pão, uma fruta, qualquer comida)? Na ficha, toque em “Comeu algo a mais?”, busque ou estime e pronto: a refeição continua contando e o extra soma nos anéis.",
+      "**Fechar o dia num toque:** se às 21h30 ainda tiver refeição sem marcar, a notificação traz “✅ Comi o resto do plano”, que marca tudo de uma vez. Se algo foi diferente, “✏️ Ajustar” abre a Mesa.",
+      "**Dia que ainda não chegou:** dá para ver o plano de amanhã, mas marcar o que comeu só no dia. Vale para cada um, no seu próprio dia.",
+      "**Claude:** o conector agora entrega o plano em partes, porque o plano inteiro ficou grande demais para ele ler de uma vez. E os próximos planos montam a carne pelos pacotes da Swift (peça, 500 g, 1 kg), não por grama de açougue.",
+    ],
+  },
   { versao: "3.0.5", data: "2026-11-27", titulo: "Correção nas ideias", itens: ["**Ideias e feedback:** o texto que você começa a escrever não some mais quando a lista de enviadas termina de carregar."] },
   {
     versao: "3.0.4", data: "2026-11-27", titulo: "Treino e ideias",

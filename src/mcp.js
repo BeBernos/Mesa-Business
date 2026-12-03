@@ -7,7 +7,7 @@ const VERSOES = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
 export const INSTRUCOES = `Este conector é a Mesa, o app de dieta da família (Rafael, Marina e Theo).
 Para montar o plano novo:
-1. Chame contexto_da_familia (feedback, peso, adesão, testes, diário) e, se for continuar o plano, plano_atual.
+1. Chame contexto_da_familia (feedback, peso, adesão, testes, diário) e, se for continuar o plano, plano_atual (plano grande: primeiro sem_dias, depois os dias com de/ate).
 2. Chame formato_do_plano para ver as regras e um exemplo válido.
 3. iniciar_rascunho com o cabeçalho (sem "dias"), depois adicionar_dias em blocos de até 7 dias.
 4. publicar_rascunho com so_validar=true, mostre o resumo ao Rafael e só publique (so_validar=false) depois que ele confirmar.
@@ -30,6 +30,7 @@ export const REGRAS = `Formato "plano-familia/2" (JSON). Regras:
   para o mesmo horário (a pessoa troca no app; as calorias acompanham; a lista de compras segue a principal).
 - A soma do dia de cada pessoa deve ficar a ±5% da meta do tipo de dia.
 - Todo nome de item deve estar em compras.categorias (Açougue, Hortifruti, Laticínios, Padaria, Mercearia, Congelados, Suplementos).
+- Carnes (Açougue): a família compra só na Swift da região do CEP 01000-000, que vende por peça ou em pacotes (500 g, 1 kg), não por grama como açougue. Monte a proteína do plano pelo que a Swift dessa região vende: some a carne da semana e feche em embalagens inteiras (diga quantos pacotes e de quanto), escolhendo cortes e porções que aproveitem o pacote aberto, sem sobra perdida.
 - Teste de reintrodução: o alimento entra como item da refeição do dia, aparece em "testes" e num "avisos" do dia.
 - Textos (notas, avisos, regras): parágrafos curtos, **negrito** no essencial, sem HTML. notas.secao: "saude" (aba Saúde da
   pessoa) ou "plano" (aba Semana). tom: info | alerta | ok.

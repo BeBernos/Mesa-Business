@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import worker, { ponteGravar, ponteLer, ponteCompras } from "../src/worker.js";
+import worker, { ponteGravar, ponteLer, ponteCompras, planoEmPartes } from "../src/worker.js";
 import { localToEpoch, localDate, dueBetween } from "../src/schedule.js";
 import { DatabaseSync } from "node:sqlite";
 
@@ -515,6 +515,10 @@ test("Mesa proativa: regras das perguntas", async () => {
   const base = { dow: 3, hoje: "2026-11-11", pid: "rafael", nome: "Rafael", refeicoes: [{ t: "07:00", name: "Café", key: "0700-cafe" }, { t: "13:00", name: "Almoço", key: "1300-almoco" }], linhas: [], testes: [], ultimaSumido: null };
   const ids = (f) => perguntasDoMomento({ ...base, ...f }).map((q) => q.id);
   assert.deepEqual(ids({ hm: "21:30" }), ["noite"]);
+  const noite = perguntasDoMomento({ ...base, hm: "21:30", linhas: [{ kind: "eaten", day: "2026-11-11", k: "0700-cafe", v: "1" }] })[0];
+  assert.deepEqual(noite.payload.respostas[0].ops.map((o) => `${o.kind}:${o.k}`), ["eaten:1300-almoco", "checkin:dia"], "à noite, 'comi o resto do plano' marca só o que falta");
+  const tudo = [{ kind: "eaten", day: "2026-11-11", k: "0700-cafe", v: "1" }, { kind: "eaten", day: "2026-11-11", k: "1300-almoco", v: "1" }];
+  assert.equal(perguntasDoMomento({ ...base, hm: "21:30", linhas: tudo })[0].payload.respostas[0].titulo, "👍 Foi bem", "tudo marcado: a pergunta de sempre");
   assert.deepEqual(ids({ hm: "21:30", linhas: [{ kind: "feedback", day: "2026-11-11", k: "dia", v: "{}" }] }), [], "já respondeu o dia");
   assert.deepEqual(ids({ hm: "21:30", linhas: [{ kind: "day", day: "2026-11-11", k: "", v: "{}" }] }), [], "já fechou o dia na nova Mesa");
   const dia = perguntasDoMomento({ ...base, hm: "15:30" })[0];
@@ -994,4 +998,18 @@ test("diário (revisão): piora só com semanas seguidas, completas e alta de ve
   assert.deepEqual(semanaParaFechar("2026-11-23", 30, fechada), { de: "2026-11-23", ate: "2026-11-29" }, "anterior já fechada: a semana nova");
   assert.deepEqual(semanaParaFechar("2026-11-23", 13 * 60, aberta), { de: "2026-11-23", ate: "2026-11-29" }, "depois do meio-dia de segunda: a semana nova");
   assert.deepEqual(semanaParaFechar("2026-11-21", 18 * 60, aberta), { de: "2026-11-16", ate: "2026-11-22" }, "sábado: a semana atual, guardada no domingo");
+});
+
+test("plano_atual em partes: pequeno vem inteiro; grande vem cabeçalho + datas; dias por período", async () => {
+  const fs = await import("node:fs");
+  const bruto = fs.readFileSync(new URL("../docs/exemplo-plano.json", import.meta.url), "utf8");
+  assert.equal(planoEmPartes(bruto), bruto);
+  const p = JSON.parse(bruto);
+  const grande = JSON.stringify({ ...p, notas: "x".repeat(70000) });
+  const cab = planoEmPartes(grande);
+  assert.equal(cab.dias, undefined);
+  assert.deepEqual(cab.datas, p.dias.map((d) => d.data));
+  const d0 = p.dias[0].data;
+  assert.deepEqual(planoEmPartes(grande, { de: d0, ate: d0 }).dias.map((d) => d.data), [d0]);
+  assert.equal(planoEmPartes(null), "Nenhum plano publicado ainda.");
 });
