@@ -151,6 +151,7 @@ Workers · D1 · KV · Cron Triggers · Model Context Protocol (MCP) · Claude �
 
 - [Case study](docs/case-study.md) — the problem, the decisions, what came out, and the 3.0 redesign.
 - [Security](SECURITY.md) — threat model and how each layer works.
+- [Orbit — the design language](docs/design/ORBITA.md) — principles, tokens, components and motion of Mesa 3.0 (Portuguese).
 - [Plan format](docs/PROMPT-DIETA.md) — the JSON contract between the AI and the app (Portuguese).
 
 ## The suite
