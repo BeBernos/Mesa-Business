@@ -145,6 +145,16 @@ o = JSON.parse((await reg("partial", cafe)) || "{}");
 ok(/x-burguer da esquina/.test(o.outra) && o.outraKcal === 600, "estimar guarda o nome digitado junto da estimativa");
 await pausa(300);
 ok(await p.isVisible(`.tl .meal [data-m="${cafe}"] >> text=outra coisa`), "o cartão mostra 'outra coisa'");
+// registros só com o nome (como os antigos): a Mesa estima pelo texto e grava uma vez
+const semKcal = await p.evaluate(async (d) => {
+  const { log } = await import("/js/sync.js");
+  log.set("partial", d, "rafael", "teste-sem-kcal", JSON.stringify({ fora: [], outra: "Bife a parmegiana com arroz", outraKcal: 0, semKcal: true }));
+  const n = await (await import("/v3/views/outra.js")).completarSemKcal();
+  const v = JSON.parse(log.get("partial", d, "rafael", "teste-sem-kcal").v);
+  log.del("partial", d, "rafael", "teste-sem-kcal");
+  return { n, v };
+}, hoje);
+ok(semKcal.n === 1 && semKcal.v.outraKcal === 608 && !semKcal.v.semKcal && semKcal.v.fonte === "texto", "registro antigo sem kcal ganha a estimativa pelo texto (bife à parmegiana + arroz)");
 // comi também: soma por cima do que já estava (aqui, da outra coisa) e, numa refeição limpa, mantém a refeição inteira
 await p.click(".tl [data-act=ficha] >> nth=0");
 await p.click("dialog.folha [data-act=tambem]");
@@ -277,13 +287,19 @@ ok(!(await p.evaluate(() => document.body.classList.contains("crianca"))), "volt
 
 // ---------- água: ajustes por pessoa e sequência de dias na meta ----------
 await p.evaluate(() => { location.hash = "ajustes"; });
+// a seção abre com o padrão e redesenha quando a config chega do servidor: espera ela chegar antes de editar
+const cfgCarregou = p.waitForResponse((r) => r.url().includes("/api/agua-cfg/rafael") && r.request().method() === "GET");
 await p.click("[data-act=aj-sec][data-s=agua]");
+await cfgCarregou;
+await pausa(100);
 await p.waitForSelector("[data-agua] [name=acorda]");
 ok((await p.inputValue("[data-agua] [name=acorda]")) === "07:00" && (await p.inputValue("[data-agua] [name=dorme]")) === "22:00", "Ajustes da água abrem com 07:00–22:00");
 await p.fill("[data-agua] [name=acorda]", "06:30");
 await p.dispatchEvent("[data-agua] [name=acorda]", "change");
-await pausa(400);
-ok((await p.evaluate(() => fetch("/api/agua-cfg/rafael").then((r) => r.json()))).acorda === "06:30", "mudar o horário de acordar grava no servidor");
+// a gravação vai pela rede: espera até 5 s em vez de um tempo fixo
+const acorda = () => p.evaluate(() => fetch("/api/agua-cfg/rafael").then((r) => r.json()).then((j) => j.acorda));
+for (let i = 0; i < 25 && (await acorda()) !== "06:30"; i++) await pausa(200);
+ok((await acorda()) === "06:30", "mudar o horário de acordar grava no servidor");
 await shot("v3-40-ajustes-agua");
 const diaAntes = (n) => new Date(Date.now() - n * 864e5).toLocaleDateString("en-CA", { timeZone: tz });
 await p.evaluate((ops) => fetch("/api/log", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ops }) }),

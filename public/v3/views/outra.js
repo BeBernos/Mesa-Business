@@ -3,6 +3,8 @@
 import { S, resumoDia, rerender, parcial, futuro, AVISO_FUTURO } from "../../js/state.js";
 import { salvarParte, foto, restaurar } from "../../js/acoes.js";
 import { esc, fmt, icon, abrirFolha, fecharFolha, toast } from "../ui.js";
+import { log } from "../../js/sync.js";
+import { estimarTexto } from "../../js/comida.js";
 
 // faixa de kcal e proteína (g) por tipo × tamanho; grava a média
 export const ESTIMATIVAS = {
@@ -17,7 +19,7 @@ const TAMANHOS = [["leve", "Leve"], ["normal", "Normal"], ["exagerei", "Exagerei
 let tabela = null; // [{ nome, porcao, kcal, proteina, grupo, chave }]
 const semAcento = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 let falhouTabela = false;
-async function carregarTabela() {
+export async function carregarTabela() {
   if (tabela) return tabela;
   try {
     const r = await fetch("/v3/data/alimentos.json");
@@ -32,6 +34,21 @@ export const buscar = (termo, lista = tabela || []) => {
   const t = semAcento(termo).trim().split(/\s+/).filter(Boolean);
   return t.length ? lista.filter((x) => t.every((p) => x.chave.includes(p))).slice(0, 12) : [];
 };
+
+/** Registros com só o nome (sem kcal), inclusive os antigos: estima pelo texto e grava uma vez, para os anéis e o Claude contarem. */
+export async function completarSemKcal() {
+  const t = await carregarTabela();
+  let n = 0;
+  for (const r of t ? log.all("partial", (x) => String(x.v).includes('"semKcal":true')) : []) {
+    let p; try { p = JSON.parse(r.v); } catch (e) { continue; }
+    const est = p.semKcal && p.outra && estimarTexto(p.outra, t);
+    if (!est) continue;
+    const { semKcal, ...resto } = p;
+    log.set("partial", r.day, r.person, r.k, JSON.stringify({ ...resto, outraKcal: est.kcal, outraProt: est.proteina, estimativa: true, fonte: "texto" }));
+    n++;
+  }
+  return n;
+}
 
 let E = null; // estado da folha aberta
 
@@ -52,7 +69,11 @@ function escolha() {
     return f ? { outra: (E.termo.trim() ? `${E.termo.trim().slice(0, 90)} (${tipo})` : tipo.replace(/^./, (c) => c.toUpperCase())), outraKcal: Math.round((f[0] + f[1]) / 2), outraProt: f[2], faixa: [f[0], f[1]], fonte: "estimar" } : null;
   }
   // com itens achados, é preciso escolher; sem nada na tabela, dá para registrar só o nome (sem kcal)
-  if (!E.itens.length) return E.termo.trim() && !buscar(E.termo).length ? { outra: E.termo.trim().slice(0, 120), semKcal: true } : null;
+  if (!E.itens.length) {
+    const t = E.termo.trim(), est = t && tabela && estimarTexto(t, tabela);
+    if (!t || buscar(E.termo).length) return null;
+    return est ? { outra: t.slice(0, 120), outraKcal: est.kcal, outraProt: est.proteina, fonte: "texto" } : { outra: t.slice(0, 120), semKcal: true };
+  }
   const outra = E.itens.map((x) => `${x.qtd === 1 ? "" : `${fmtQ(x.qtd)}× `}${x.nome}`).join(" + ").slice(0, 300);
   const comKcal = E.itens.filter((x) => x.kcal != null);
   if (!comKcal.length) return { outra, semKcal: true };
@@ -69,10 +90,11 @@ const carrinho = () => (E.itens.length ? `<div class="sec" style="margin-top:.75
 function lista() {
   const r = buscar(E.termo);
   if (!E.termo.trim()) return `<p class="muted">${E.itens.length ? "Comeu mais alguma coisa? Busque e toque para somar." : "Ex.: big mac, coxinha, açaí, pizza, marmita…"}</p>`;
-  const livre = `<button class="row" data-act="outra-livre">${icon("plus", "sm")}<span class="grow">Adicionar “${esc(E.termo.trim().slice(0, 90))}” sem kcal</span></button>`;
+  const est = tabela && estimarTexto(E.termo, tabela);
+  const livre = `<button class="row" data-act="outra-livre">${icon("plus", "sm")}<span class="grow">Adicionar “${esc(E.termo.trim().slice(0, 90))}” ${est ? `<span class="muted">(~${fmt(est.kcal)} kcal, pelo texto)</span>` : "sem kcal"}</span></button>`;
   if (!tabela && falhouTabela) return `<p class="muted">A lista não carregou agora (sem internet?). Use <b>Estimar</b>.</p><div class="rows">${livre}</div>`;
   if (!tabela) return `<p class="muted">Carregando a lista…</p>`;
-  if (!r.length) return `<p class="muted">Não achei na tabela. Use <b>Estimar</b> (guarda o nome que você digitou) ou adicione só o nome, sem kcal.</p><div class="rows">${livre}</div>`;
+  if (!r.length) return `<p class="muted">${est ? `Não achei igual na tabela, mas pelo texto dá ~${fmt(est.kcal)} kcal (${esc(est.reconhecidos.join(" + ").toLowerCase())}).` : "Não achei na tabela. Use <b>Estimar</b> (guarda o nome que você digitou) ou adicione só o nome, sem kcal."}</p><div class="rows">${livre}</div>`;
   const tem = (x) => E.itens.some((y) => y.ref === x);
   return `<div class="rows">${r.map((x) => `<button class="row ${tem(x) ? "on" : ""}" data-act="outra-item" data-i="${(tabela || []).indexOf(x)}" aria-pressed="${tem(x)}">
     <span class="grow"><div>${esc(x.nome)}</div><div class="sub">${esc(x.porcao)}</div></span><span class="end num">~${fmt(x.kcal)} kcal</span></button>`).join("")}</div>`;
@@ -148,7 +170,11 @@ export const acts = {
     if (ja) ja.qtd = Math.min(20, ja.qtd + 1); else E.itens.push({ ref: x, nome: x.nome, porcao: x.porcao, kcal: x.kcal, proteina: x.proteina, qtd: 1 });
     E.termo = ""; repintar();
   },
-  "outra-livre": () => { E.itens.push({ nome: E.termo.trim().slice(0, 90), porcao: "", kcal: null, proteina: null, qtd: 1 }); E.termo = ""; repintar(); },
+  "outra-livre": () => {
+    const est = tabela && estimarTexto(E.termo, tabela);
+    E.itens.push({ nome: E.termo.trim().slice(0, 90), porcao: est ? "estimado pelo texto" : "", kcal: est?.kcal ?? null, proteina: est?.proteina ?? null, qtd: 1 });
+    E.termo = ""; repintar();
+  },
   "outra-mais": (b) => { const x = E.itens[+b.dataset.i]; x.qtd = Math.min(20, x.qtd + 0.5); repintar(); },
   "outra-menos": (b) => { const x = E.itens[+b.dataset.i]; x.qtd = Math.max(0.5, x.qtd - 0.5); repintar(); },
   "outra-tirar": (b) => { E.itens.splice(+b.dataset.i, 1); repintar(); },

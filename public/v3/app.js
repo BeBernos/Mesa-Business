@@ -232,7 +232,7 @@ async function iniciar() {
   catch (e) { if (e.status === 404) { novo = true; try { await criarAparelho(); } catch (err) {} } } // celular novo: cadastra e abre "Este celular"
   if (!S.pessoa && S.cfg?.viewPerson) S.pessoa = S.cfg.viewPerson;
   await carregarPlano();
-  log.pull().then(render).catch(() => {});
+  log.pull().then(render).then(outraV.completarSemKcal).then((n) => n && render()).catch(() => {});
   garantirInscricao().catch(() => {});
   bloqueio.marcarUso();
   if (novo) { LS.set("app_versao_vista", VERSAO); ajustesV.abrirAjustes("celular"); return; }
