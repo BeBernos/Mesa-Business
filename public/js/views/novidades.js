@@ -3,6 +3,13 @@
 
 export const NOVIDADES = [
   {
+    versao: "3.0.8", data: "2026-12-03", titulo: "Mais comida na busca",
+    itens: [
+      "**Comi outra coisa / Comi também:** a lista passou de 83 para quase 300 comidas do dia a dia: arroz, feijão, bifes, parmegiana, pães, frios, frutas, salgados, lanches de padaria, pratos feitos, doces e bebidas.",
+      "**Escreveu do seu jeito?** Se o que você comeu não está igual na lista (“2 pães com manteiga e um café com leite”), a Mesa estima as calorias pelo texto. As anotações antigas que ficaram sem kcal ganham essa estimativa sozinhas e passam a contar nos anéis.",
+    ],
+  },
+  {
     versao: "3.0.7", data: "2026-12-03", titulo: "Antes de ver amanhã",
     itens: ["**Como foi hoje?** Ao passar para amanhã com alguma refeição de hoje que já passou sem marcar, a Mesa pergunta uma vez por dia: “Comi como o plano” marca tudo num toque, “Foi diferente” abre a refeição para ajustar e “Só quero espiar amanhã” deixa ver sem marcar nada. Nada fica travado."],
   },

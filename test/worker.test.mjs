@@ -1013,3 +1013,23 @@ test("plano_atual em partes: pequeno vem inteiro; grande vem cabeçalho + datas;
   assert.deepEqual(planoEmPartes(grande, { de: d0, ate: d0 }).dias.map((d) => d.data), [d0]);
   assert.equal(planoEmPartes(null), "Nenhum plano publicado ainda.");
 });
+
+test("estimarTexto: kcal pelo texto livre (exemplos reais de 'comi outra coisa' sem kcal)", async () => {
+  const fs = await import("node:fs");
+  const { estimarTexto } = await import("../public/js/comida.js");
+  const t = JSON.parse(fs.readFileSync(new URL("../public/v3/data/alimentos.json", import.meta.url), "utf8")).itens
+    .map(([nome, porcao, kcal, proteina, grupo]) => ({ nome, porcao, kcal, proteina, grupo }));
+  const e = (x) => estimarTexto(x, t);
+  assert.deepEqual(e("3 pedaços de pizza hut peperoni").reconhecidos, ["Pizza pepperoni Pizza Hut (pan)"]);
+  assert.equal(e("3 pedaços de pizza hut peperoni").kcal, 900, "3 fatias");
+  const cafe = e("2 pães 50g com manteiga e requeijão, 250ml de leite desnatado, 40g de toddy e 25g de whey baunilha");
+  assert.deepEqual(cafe.reconhecidos, ["Pão francês", "Manteiga", "Requeijão", "Leite desnatado", "Achocolatado em pó (Toddy, Nescau)", "Whey protein"]);
+  assert.equal(cafe.kcal, Math.round(2 * 150 + 72 + 80 + 70 * 250 / 200 + 80 * 2 + 120 * 25 / 30), "pão ×2, leite 250/200 ml, toddy 40/20 g, whey 25/30 g");
+  assert.deepEqual(e("Bife a parmegiana com arroz").reconhecidos, ["Bife à parmegiana", "Arroz branco"]);
+  assert.equal(e("2x coxinha").kcal, 720);
+  assert.equal(e("um negócio estranho"), null);
+  // a tabela não repete nome e todo item tem os 5 campos
+  const nomes = t.map((x) => x.nome.toLowerCase());
+  assert.equal(new Set(nomes).size, nomes.length - 1, "só o açaí com granola aparece em dois tamanhos");
+  assert.ok(t.length >= 250 && t.every((x) => x.porcao && Number.isFinite(x.kcal) && Number.isFinite(x.proteina)));
+});
