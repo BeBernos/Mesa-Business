@@ -1,7 +1,7 @@
 // Hoje: um dia = uma linha do tempo. Anéis, garrafa, macros, avisos do dia, refeições (tocar no corpo abre a ficha,
 // tocar no círculo marca, segurar abre as ações), preparo e regras. Grava pelas regras de js/acoes.js.
 import { S, hoje, agoraMin, minDe, resumoDia, comeu, pesoRecente, rerender, futuro, AVISO_FUTURO } from "../../js/state.js";
-import { log } from "../../js/sync.js";
+import { log, LS } from "../../js/sync.js";
 import { md } from "../../js/ui.js";
 import { foto, restaurar, alternarComi, somarAgua } from "../../js/acoes.js";
 import { extraDoCartao, aceiteBotoes } from "./ficha.js";
@@ -11,7 +11,8 @@ import { tratamentoAtivo, tratamentoDe, guardarTrat } from "./mais.js";
 import { analisesDe, semanaAFechar } from "./diario.js";
 import { api } from "../../js/sync.js";
 import { DIAS_SEMANA, DIAS_LONGOS, MESES, diaSemana, somaDias, difDias, fmtQtd, metaAgua, horaPeloPulse, testesDoDia, destaqueDe } from "../../js/plan.js";
-import { esc, icon, aneis, garrafa, macros, dias, refeicao, cartaoDaVez, linhaDoTempo, toast, topo, abrirFolha, nota } from "../ui.js";
+import { esc, icon, aneis, garrafa, macros, dias, refeicao, cartaoDaVez, linhaDoTempo, toast, topo, abrirFolha, fecharFolha, nota } from "../ui.js";
+import { abrirFicha } from "./ficha.js";
 
 const saudacao = () => { const h = agoraMin() / 60; return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
 const cap = (t) => t.replace(/^./, (c) => c.toUpperCase());
@@ -181,6 +182,35 @@ export function marcarComi(id) {
   toast(on ? "Boa! Marcado" : "Desmarcado", () => restaurar(data, pessoa, id, antes));
 }
 
+// ---------- antes de ir para amanhã: como foi hoje? (uma vez por dia, por pessoa; nunca trava) ----------
+let PA = null;
+/** Refeições de hoje que já passaram do horário e estão sem marcar. */
+export const pendentesDeHoje = (pid = S.pessoa) => {
+  const agora = agoraMin();
+  return resumoDia(hoje(), pid).refeicoes.filter((m) => minDe(m.hora) <= agora && !comeu(hoje(), pid, m.id));
+};
+function irPara(d, depois) {
+  const h = hoje(), chave = `mesa.perguntouAmanha.${S.pessoa}`;
+  const pend = d > h && S.data <= h && LS.get(chave, "") !== h ? pendentesDeHoje() : [];
+  if (!pend.length) { S.data = d; rerender(); return depois?.(); }
+  LS.set(chave, h);
+  PA = { alvo: d, pend };
+  const vem = resumoDia(h, S.pessoa).refeicoes.filter((m) => minDe(m.hora) > agoraMin() && !comeu(h, S.pessoa, m.id));
+  const n = pend.length;
+  abrirFolha(`<small class="muted">${esc(dataLonga(h))} · ${esc(S.plano.pessoas.find((x) => x.id === S.pessoa)?.nome || "")}</small>
+    <h2 class="h2">Antes de ver amanhã: como foi hoje?</h2>
+    <p class="muted">${n === 1 ? "Uma refeição que já passou ainda está" : `${n} refeições que já passaram ainda estão`} sem marcar. Um toque resolve.</p>
+    <div class="sec"><span>Já passou, sem marcar</span></div>
+    <div class="glass card" style="padding:0"><div class="rows">${pend.map((m) => `<div class="row"><span class="num muted" style="width:3rem">${esc(m.hora)}</span>
+      <span class="grow"><div>${esc(m.nome)}</div><div class="sub">${esc(m.itens.map((it) => it.nome).join(", "))}</div></span></div>`).join("")}</div></div>
+    ${vem.length ? `<div class="sec"><span>Ainda vem hoje</span></div><p class="muted">${vem.map((m) => `${esc(m.nome)} ${esc(m.hora)}`).join(" · ")} (você marca quando comer)</p>` : ""}
+    <div style="display:grid;gap:.5rem;margin-top:1.25rem">
+      <button class="btn cta block" data-act="amanha-comi">${icon("check", "sm")}${n === 1 ? "Comi como o plano" : n === 2 ? "Comi essas duas como o plano" : "Comi essas como o plano"}</button>
+      <button class="btn block" data-act="amanha-ajustar">${icon("notebook-pen", "sm")}Foi diferente, ajustar hoje</button>
+      <button class="btn txt block" data-act="amanha-espiar">Só quero espiar amanhã</button></div>
+    <p class="muted" style="font-size:.75rem;text-align:center;margin-top:.75rem">A Mesa pergunta no máximo uma vez por dia, para cada pessoa.</p>`);
+}
+
 /** Folha de ações ao segurar uma refeição (sem abrir a ficha). */
 export function abrirAcoes(id) {
   const m = resumoDia(S.data, S.pessoa).refeicoes.find((x) => x.id === id);
@@ -211,7 +241,16 @@ export const acts = {
   "trat-parar": () => { const t = tratamentoDe(S.pessoa); decidir("parar", { fim: somaDias(t.inicio, t.dias - 1) }); },
   "trat-reintro": () => decidir("reintroducao"),
   comi: (b) => marcarComi(b.dataset.m),
-  dia: (b) => { S.data = b.dataset.d; rerender(); },
+  dia: (b) => irPara(b.dataset.d),
+  "amanha-comi": () => {
+    const { pessoa } = S, h = hoje(), kid = !!S.plano.pessoas.find((x) => x.id === pessoa)?.crianca;
+    const fotos = PA.pend.map((m) => [m.id, foto(h, pessoa, m.id)]);
+    PA.pend.forEach((m) => { if (!comeu(h, pessoa, m.id)) alternarComi(h, pessoa, m.id, kid); });
+    const alvo = PA.alvo; fecharFolha(); S.data = alvo; rerender();
+    toast(`${fotos.length === 1 ? "Marcada" : `${fotos.length} marcadas`}. Agora, amanhã`, () => fotos.forEach(([id, f]) => restaurar(h, pessoa, id, f)));
+  },
+  "amanha-ajustar": () => { const id = PA.pend[0].id; fecharFolha(); S.data = hoje(); rerender(); abrirFicha(id); },
+  "amanha-espiar": () => { const alvo = PA.alvo; fecharFolha(); S.data = alvo; rerender(); },
   agua: (b) => {
     const { data, pessoa } = S, n = Number(b.dataset.v);
     somarAgua(data, pessoa, n);
@@ -256,8 +295,6 @@ addEventListener("touchend", () => {
   if (Math.abs(x.dx) > 70 && Math.abs(x.dy) < 45) {
     const d = S.plano.dias[S.plano.dias.findIndex((d) => d.data === S.data) + (x.dx < 0 ? 1 : -1)];
     if (!d) return;
-    S.data = d.data;
-    rerender();
-    document.querySelector(".tl")?.animate([{ opacity: 0, transform: `translateX(${x.dx < 0 ? 24 : -24}px)` }, { opacity: 1, transform: "none" }], { duration: 180, easing: "ease-out" });
+    irPara(d.data, () => document.querySelector(".tl")?.animate([{ opacity: 0, transform: `translateX(${x.dx < 0 ? 24 : -24}px)` }, { opacity: 1, transform: "none" }], { duration: 180, easing: "ease-out" }));
   }
 });
