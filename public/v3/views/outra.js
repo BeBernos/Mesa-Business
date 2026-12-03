@@ -1,6 +1,6 @@
 // Comi outra coisa (spec §7.3): buscar numa tabela offline (comuns no Brasil + redes) ou estimar por tipo × tamanho.
 // Grava no lugar da refeição pelo salvarParte de sempre, marcado como estimativa (o Claude vê no contexto e refina).
-import { S, resumoDia, rerender } from "../../js/state.js";
+import { S, resumoDia, rerender, parcial, futuro, AVISO_FUTURO } from "../../js/state.js";
 import { salvarParte, foto, restaurar } from "../../js/acoes.js";
 import { esc, fmt, icon, abrirFolha, fecharFolha, toast } from "../ui.js";
 
@@ -34,6 +34,15 @@ export const buscar = (termo, lista = tabela || []) => {
 };
 
 let E = null; // estado da folha aberta
+
+/** "Comi também": a refeição continua como estava (inteira, em parte ou trocada) e o novo soma por cima. */
+export function somarTambem(antes, novo) {
+  if (!antes?.outra) return { ...novo, fora: antes?.fora || [], tambem: true };
+  const { faixa, porcao, semKcal, estimativa, ...resto } = antes; // faixa e porção não valem mais para a soma
+  const soma = (k) => (Number(antes[k]) || 0) + (Number(novo[k]) || 0);
+  return { ...resto, outra: `${antes.outra} + ${novo.outra}`.slice(0, 400), outraKcal: soma("outraKcal"), outraProt: soma("outraProt"),
+    ...(semKcal && novo.semKcal ? { semKcal: true } : { estimativa: true }) };
+}
 const fmtQ = (q) => (q === 0.5 ? "½" : Number.isInteger(q) ? String(q) : `${Math.floor(q)}½`);
 
 function escolha() {
@@ -85,7 +94,7 @@ function corpo() {
       `<button class="chip ${E.tipo === k ? "on" : ""}" data-act="outra-tipo" data-v="${k}" aria-pressed="${E.tipo === k}">${v.rotulo}</button>`).join("")}</div>
     <div class="sec"><span>Tamanho</span></div><div class="chips">${TAMANHOS.map(([k, l]) =>
       `<button class="chip ${E.tam === k ? "on" : ""}" data-act="outra-tam" data-v="${k}" aria-pressed="${E.tam === k}">${l}</button>`).join("")}</div>`;
-  return `<small class="muted">${esc(E.nome)} · no lugar desta refeição</small><h2 class="h2">Comi outra coisa</h2>
+  return `<small class="muted">${esc(E.nome)} · ${E.tambem ? "além desta refeição" : "no lugar desta refeição"}</small><h2 class="h2">${E.tambem ? "Comi também" : "Comi outra coisa"}</h2>
     <div class="chips" role="tablist">${[["buscar", "Buscar"], ["estimar", "Estimar"]].map(([k, l]) =>
       `<button class="chip ${E.modo === k ? "on" : ""}" role="tab" aria-selected="${E.modo === k}" data-act="outra-modo" data-modo="${k}">${l}</button>`).join("")}</div>
     <div style="margin-top:.75rem">${E.modo === "estimar" ? estimar : busca}</div>
@@ -102,10 +111,11 @@ function repintar() {
   if (t) d.append(t);
 }
 
-export function abrirOutra(id) {
+export function abrirOutra(id, tambem = false) {
   const m = resumoDia(S.data, S.pessoa).refeicoes.find((x) => x.id === id);
   if (!m || S.plano.pessoas.find((x) => x.id === S.pessoa)?.crianca) return; // criança não conta caloria
-  const este = (E = { id, nome: m.nome, modo: "buscar", termo: "", itens: [], tipo: null, tam: null });
+  if (futuro(S.data)) return toast(AVISO_FUTURO);
+  const este = (E = { id, nome: m.nome, tambem, modo: "buscar", termo: "", itens: [], tipo: null, tam: null });
   abrirFolha(corpo(), { aoFechar: () => { if (E === este) E = null; rerender(); } }); // abre na hora; a lista chega depois
   document.querySelector("dialog.folha [name=busca]")?.focus();
   if (!tabela) carregarTabela().then(() => { if (E === este) atualizarLista(); });
@@ -130,6 +140,7 @@ addEventListener("input", (e) => {
 
 export const acts = {
   outra: (b) => abrirOutra(b.dataset.m),
+  tambem: (b) => abrirOutra(b.dataset.m, true),
   "outra-modo": (b) => { E.modo = b.dataset.modo; repintar(); },
   // tocar num item soma (de novo = +1) e limpa a busca para o próximo
   "outra-item": (b) => {
@@ -152,7 +163,8 @@ export const acts = {
     const antes = foto(data, pessoa, m.id);
     const { semKcal, ...resto } = e;
     // só o nome (sem kcal) fica marcado "semKcal" — o Claude não lê como zero exato
-    salvarParte(data, pessoa, m, { fora: m.itens.map((it) => it.nome), ...resto, outraKcal: resto.outraKcal || 0, ...(semKcal ? { semKcal: true } : { estimativa: true }) });
+    const novo = { fora: m.itens.map((it) => it.nome), ...resto, outraKcal: resto.outraKcal || 0, ...(semKcal ? { semKcal: true } : { estimativa: true }) };
+    salvarParte(data, pessoa, m, E.tambem ? somarTambem(parcial(data, pessoa, m.id), novo) : novo);
     fecharFolha();
     toast(`Anotado: ${e.outra}`, () => restaurar(data, pessoa, m.id, antes));
   },

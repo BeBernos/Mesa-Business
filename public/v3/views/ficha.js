@@ -1,6 +1,6 @@
 // Ficha da refeição numa folha: ingredientes (cru/pronto), só parte, comeu outra coisa, opções, porções da família.
 // Grava pelas regras de js/acoes.js.
-import { S, rerender, resumoDia, comeu, parcial, escolhida, cor } from "../../js/state.js";
+import { S, rerender, resumoDia, comeu, parcial, escolhida, cor, futuro, AVISO_FUTURO } from "../../js/state.js";
 import { log } from "../../js/sync.js";
 import { fmtQtd, cozido, consumido } from "../../js/plan.js";
 import { salvarParte, trocarOpcao, definirAceite, foto, restaurar } from "../../js/acoes.js";
@@ -20,7 +20,7 @@ export const aceiteDe = (id) => (comeu(S.data, S.pessoa, id) ? log.get("aceite",
 export function extraDoCartao(m) {
   const p = comeu(S.data, S.pessoa, m.id) && parcial(S.data, S.pessoa, m.id);
   const out = [];
-  if (p && (p.fora?.length || p.outra)) out.push(`${p.outra ? "outra coisa" : "comeu parte"}${crianca() ? "" : ` · ~${fmt(consumido(m, p.fora || [], p.outraKcal, p.outraProt).kcal)} kcal`}`);
+  if (p && (p.fora?.length || p.outra)) out.push(`${p.tambem ? "comeu também" : p.outra ? "outra coisa" : "comeu parte"}${crianca() ? "" : ` · ~${fmt(consumido(m, p.fora || [], p.outraKcal, p.outraProt).kcal)} kcal`}`);
   if (m.alternativas?.length) out.push(m.escolha ? `trocada · opção ${m.numero || m.escolha + 1}` : `${m.alternativas.length + 1} opções`);
   return out.map(esc).join(" · ");
 }
@@ -54,7 +54,7 @@ function html(m) {
   const fora = new Set(p?.fora || []);
   const rotulo = m.alternativas?.length ? `Opção ${m.numero || m.escolha + 1} de ${m.alternativas.length + 1}` : "";
   const macros = kid ? [] : [["kcal", m.kcal, " kcal"], ["prot", m.proteina, " g prot"], ["carbo", m.carbo, " g carbo"], ["gord", m.gordura, " g gord"]].filter((x) => x[1] != null);
-  const parte = !kid && p && (p.fora?.length || p.outra) ? `<div class="glass card aviso"><span class="grow">${p.outra ? `Comeu outra coisa: <b>${esc(p.outra)}</b>` : `Comeu parte: sem ${esc(p.fora.join(", ").toLowerCase())}`} · ~${fmt(consumido(m, p.fora || [], p.outraKcal, p.outraProt).kcal)} kcal</span>
+  const parte = !kid && p && (p.fora?.length || p.outra) ? `<div class="glass card aviso"><span class="grow">${p.outra ? `${p.tambem ? (p.fora?.length ? `Sem ${esc(p.fora.join(", ").toLowerCase())}, e comeu também` : "Comeu também") : "Comeu outra coisa"}: <b>${esc(p.outra)}</b>` : `Comeu parte: sem ${esc(p.fora.join(", ").toLowerCase())}`} · ~${fmt(consumido(m, p.fora || [], p.outraKcal, p.outraProt).kcal)} kcal</span>
     <button class="btn txt" data-act="parte-limpar" data-m="${esc(m.id)}">Desfazer</button></div>` : "";
   return `<small class="muted">${esc(m.nome)} · ${esc(m.hora)}</small><h2 class="h2">${esc(m.titulo || m.nome)}</h2>
     <div class="chips">${m.familia ? `<span class="chip">${icon("house", "sm")}família</span>` : ""}${rotulo ? `<button class="chip" data-act="ver-opcoes">${esc(rotulo)}</button>` : ""}${macros.map(([, v, u]) => `<span class="chip num">${fmt(v)}${u}</span>`).join("")}</div>
@@ -70,7 +70,8 @@ function html(m) {
       const off = fora.has(it.nome);
       return `<button class="row ${off ? "" : "on"}" data-act="item" data-m="${esc(m.id)}" data-n="${n}" aria-pressed="${!off}" aria-label="${esc(it.nome)}: ${off ? "não comeu" : "comeu"}"><span class="box">${icon("check", "sm")}</span>${nome}${end}</button>`;
     }).join("")}</div>
-    ${kid ? "" : `<button class="btn block outra-btn" data-act="outra" data-m="${esc(m.id)}">${icon("utensils", "sm")}Comeu outra coisa? Buscar ou estimar</button>`}
+    ${kid ? "" : `<button class="btn block outra-btn" data-act="outra" data-m="${esc(m.id)}">${icon("utensils", "sm")}Comeu outra coisa? Buscar ou estimar</button>
+      <button class="btn block outra-btn" data-act="tambem" data-m="${esc(m.id)}">${icon("plus", "sm")}Comeu algo a mais? Buscar ou estimar</button>`}
     ${opcoes(m)}${porcoes(m)}
     <div class="foot"><button class="btn" data-act="cozinha" data-m="${esc(m.id)}">${icon("chef-hat", "sm")}Modo cozinha</button>
       <button class="btn ${feito ? "" : "cta"}" data-act="comi-ficha" data-m="${esc(m.id)}">${feito ? "Desmarcar" : "Comi"}</button></div>`;
@@ -102,6 +103,7 @@ export const acts = {
   },
   "comi-ficha": (b) => { fecharFolha(); marcarComi(b.dataset.m); },
   item: (b) => {
+    if (futuro(S.data)) return toast(AVISO_FUTURO);
     const m = refeicaoAtual(b.dataset.m);
     const nome = m.itens[+b.dataset.n].nome;
     const fora = new Set(parcial(S.data, S.pessoa, m.id)?.fora || []);
@@ -126,6 +128,7 @@ export const acts = {
     toast(i ? "Opção trocada para hoje" : "Voltou para a opção do plano");
   },
   aceite: (b) => {
+    if (futuro(S.data)) return toast(AVISO_FUTURO);
     const { m, v } = b.dataset;
     definirAceite(S.data, S.pessoa, m, v);
     repintarFicha(m);

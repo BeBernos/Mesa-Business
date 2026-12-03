@@ -93,7 +93,8 @@ O app confere tudo antes de publicar. Se algo estiver errado, ele mostra a lista
 > 2. Toda refeição tem `hora`, `nome`, `kcal`, `proteina` e `itens`.
 > 3. A soma do dia de cada pessoa está a ±5% da meta do tipo de dia.
 > 4. Todo nome de item aparece em `compras.categorias`.
-> 5. O JSON abre sem erro com `json.loads`.
+> 5. Carnes (Açougue): a família compra só na Swift da região do CEP 01000-000, que vende por peça ou em pacotes (500 g, 1 kg), não por grama. Some a carne da semana e feche em embalagens inteiras (quantos pacotes e de quanto), com cortes e porções que aproveitem o pacote aberto.
+> 6. O JSON abre sem erro com `json.loads`.
 >
 > Ao final, mostre um resumo: dias, refeições por pessoa e médias de kcal/proteína contra a meta.
 

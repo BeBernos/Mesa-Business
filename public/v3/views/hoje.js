@@ -1,6 +1,6 @@
 // Hoje: um dia = uma linha do tempo. Anéis, garrafa, macros, avisos do dia, refeições (tocar no corpo abre a ficha,
 // tocar no círculo marca, segurar abre as ações), preparo e regras. Grava pelas regras de js/acoes.js.
-import { S, hoje, agoraMin, minDe, resumoDia, comeu, pesoRecente, rerender } from "../../js/state.js";
+import { S, hoje, agoraMin, minDe, resumoDia, comeu, pesoRecente, rerender, futuro, AVISO_FUTURO } from "../../js/state.js";
 import { log } from "../../js/sync.js";
 import { md } from "../../js/ui.js";
 import { foto, restaurar, alternarComi, somarAgua } from "../../js/acoes.js";
@@ -175,6 +175,7 @@ export function render() {
 // ---------- "comi" com desfazer (regras em js/acoes.js) ----------
 export function marcarComi(id) {
   const { data, pessoa } = S;
+  if (futuro(data)) return toast(AVISO_FUTURO);
   const antes = foto(data, pessoa, id);
   const on = alternarComi(data, pessoa, id, !!S.plano.pessoas.find((x) => x.id === pessoa)?.crianca);
   toast(on ? "Boa! Marcado" : "Desmarcado", () => restaurar(data, pessoa, id, antes));
@@ -188,7 +189,7 @@ export function abrirAcoes(id) {
   const linha = (act, ic, t, extra = "") => `<button class="row" data-act="${act}" data-m="${esc(id)}" ${extra}>${icon(ic)}<span class="grow">${t}</span></button>`;
   abrirFolha(`<small class="muted">${esc(m.hora)}</small><h2 class="h2">${esc(m.nome)}</h2><div class="rows" style="margin-top:.75rem">
     ${linha("comi-ficha", "check", feito ? "Desmarcar" : "Comi")}${linha("ficha", "notebook-pen", "Só parte")}
-    ${m.alternativas?.length ? linha("ficha", "refresh-cw", "Trocar", 'data-foco="opcoes"') : ""}${S.plano.pessoas.find((x) => x.id === S.pessoa)?.crianca ? "" : linha("outra", "utensils", "Outra coisa")}
+    ${m.alternativas?.length ? linha("ficha", "refresh-cw", "Trocar", 'data-foco="opcoes"') : ""}${S.plano.pessoas.find((x) => x.id === S.pessoa)?.crianca ? "" : linha("outra", "utensils", "Outra coisa") + linha("tambem", "plus", "Comi também")}
     ${linha("ficha", "list-checks", "Ver a ficha")}</div>`);
 }
 

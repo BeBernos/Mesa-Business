@@ -25,6 +25,9 @@ export const setRender = (f) => { renderFn = f; };
 export const rerender = () => renderFn();
 
 export const hoje = () => new Date().toLocaleDateString("en-CA", { timeZone: S.tz });
+/** Dia que ainda não chegou: dá para ver o plano, mas não marcar o que a pessoa comeu. */
+export const futuro = (data) => data > hoje();
+export const AVISO_FUTURO = "Esse dia ainda não chegou. Dá para ver o plano, mas marcar só no dia.";
 export function agoraMin() {
   const p = new Intl.DateTimeFormat("en-GB", { timeZone: S.tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
   const [h, m] = p.split(":").map(Number);

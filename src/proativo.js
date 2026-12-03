@@ -83,10 +83,17 @@ export function perguntasDoMomento(f) {
 
   // 21:30: a mesma hora do cartão "Como foi o dia?" da nova Mesa (que grava "day")
   if (hm === "21:30" && !tem("feedback", hoje, "dia") && !tem("checkin", hoje, "dia") && !tem("day", hoje)) {
-    out.push(pergunta("noite", `Como foi o dia, ${nome}?`, "Energia, fome e intestino: 10 segundos que ajudam o próximo plano.", [
-      { titulo: "👍 Foi bem", ops: [op("checkin", hoje, "dia", "bom")] },
-      { titulo: "👎 Foi difícil", ops: [op("checkin", hoje, "dia", "ruim")], abrir: "/?aba=saude" },
-    ]));
+    // refeições do dia ainda sem marcação: um toque fecha o dia (o Android mostra só 2 botões)
+    const faltam = f.refeicoes.filter((m) => m.key && !tem("eaten", hoje, m.key));
+    out.push(faltam.length
+      ? pergunta("noite", `Como foi o dia, ${nome}?`, `Faltam ${faltam.length} refeiç${faltam.length === 1 ? "ão" : "ões"} sem marcar. Seguiu o plano?`, [
+        { titulo: "✅ Comi o resto do plano", ops: [...faltam.map((m) => op("eaten", hoje, m.key, "1")), op("checkin", hoje, "dia", "bom")] },
+        { titulo: "✏️ Ajustar", abrir: "/?aba=hoje" },
+      ], "/?aba=hoje")
+      : pergunta("noite", `Como foi o dia, ${nome}?`, "Energia, fome e intestino: 10 segundos que ajudam o próximo plano.", [
+        { titulo: "👍 Foi bem", ops: [op("checkin", hoje, "dia", "bom")] },
+        { titulo: "👎 Foi difícil", ops: [op("checkin", hoje, "dia", "ruim")], abrir: "/?aba=saude" },
+      ]));
   }
   return out;
 }

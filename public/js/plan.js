@@ -364,7 +364,7 @@ export function comidoNoDia(plano, data, pid, get) {
     const o = (i > 0 && m.alternativas?.[i - 1]) || m;
     let p = {};
     try { p = JSON.parse(get("partial", m.id) || "{}"); } catch (e) {}
-    if (p.outra) continue;
+    if (p.outra && !p.tambem) continue; // "comi também" soma: a refeição do plano foi comida
     for (const it of o.itens) if (!(p.fora || []).includes(it.nome)) out.push(it.nome);
   }
   return out;

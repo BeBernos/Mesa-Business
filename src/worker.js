@@ -264,6 +264,18 @@ async function planoVigente(env, hoje) {
   return { info, bruto, plano: bruto && normalizarPlano(bruto).plano, historico: meta.history };
 }
 
+/** plano_atual em partes: o plano inteiro passa de 200 KB e não cabe numa leitura do Claude. */
+export function planoEmPartes(bruto, { de, ate, sem_dias } = {}) {
+  if (!bruto) return "Nenhum plano publicado ainda.";
+  if (!de && !ate && !sem_dias && bruto.length <= 60000) return bruto;
+  const { dias = [], ...cabecalho } = JSON.parse(bruto);
+  const datas = dias.map((d) => d.data);
+  if (sem_dias || (!de && !ate)) return { ...cabecalho, datas, proximo: "Peça os dias com de/ate (até 7 por vez)." };
+  const parte = dias.filter((d) => (!de || d.data >= de) && (!ate || d.data <= ate));
+  if (parte.length > 10) throw new Error(`São ${parte.length} dias: peça no máximo 10 por vez (de/ate).`);
+  return { dias: parte, datas };
+}
+
 async function contextoFamilia(env, dias) {
   const hoje = localDate(Date.now(), tzOf(env));
   const desde = addDays(hoje, -Math.max(7, Math.min(120, Number(dias) || 45)));
@@ -341,13 +353,16 @@ function ferramentasMcp(env, ctx) {
   };
   return [
     { name: "contexto_da_familia", title: "Contexto da família",
-      description: "Plano atual (pessoas e metas), pesos, feedback diário e semanal, diário de sintomas, resultados de testes (e o resumo por alimento de todos os meses), alimentos que mais aparecem nos dias com sintoma (comidaXSintoma: padrão, não prova), água, aceitação da criança (comeu bem/pouco/recusou), refeições comidas em parte, trocas de opção e adesão. Use antes de montar o plano novo.",
+      description: "Plano atual (pessoas e metas), pesos, feedback diário e semanal, diário de sintomas, resultados de testes (e o resumo por alimento de todos os meses), alimentos que mais aparecem nos dias com sintoma (comidaXSintoma: padrão, não prova), água, aceitação da criança (comeu bem/pouco/recusou), refeições comidas em parte (outra = comeu no lugar; com tambem=true, comeu além da refeição), trocas de opção e adesão. Use antes de montar o plano novo.",
       inputSchema: { type: "object", properties: { dias: { type: "integer", description: "Quantos dias para trás analisar (padrão 45)." } } },
       annotations: leitura, run: (a) => contextoFamilia(env, a.dias) },
     { name: "plano_atual", title: "Plano atual (JSON)",
-      description: "O JSON completo do plano em vigor (formato plano-familia/2), para continuar ou ajustar.",
-      inputSchema: { type: "object", properties: {} }, annotations: leitura,
-      run: async () => (await planoVigente(env, localDate(Date.now(), tzOf(env)))).bruto || "Nenhum plano publicado ainda." },
+      description: "O plano em vigor (formato plano-familia/2), para continuar ou ajustar. Plano grande vem em partes: sem filtro e acima de 60 KB, vem o cabeçalho com a lista de datas; peça os dias com de/ate (até 7 dias por vez).",
+      inputSchema: { type: "object", properties: {
+        de: { type: "string", description: "Primeiro dia (AAAA-MM-DD) dos dias a trazer." },
+        ate: { type: "string", description: "Último dia (AAAA-MM-DD) dos dias a trazer." },
+        sem_dias: { type: "boolean", description: "Só o cabeçalho (pessoas, modelos, compras, regras…) e a lista de datas." } } },
+      annotations: leitura, run: async (a) => planoEmPartes((await planoVigente(env, localDate(Date.now(), tzOf(env)))).bruto, a) },
     { name: "formato_do_plano", title: "Formato do plano",
       description: "Regras do formato plano-familia/2 e um exemplo completo válido.",
       inputSchema: { type: "object", properties: {} }, annotations: leitura,
