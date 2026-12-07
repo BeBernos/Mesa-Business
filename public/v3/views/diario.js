@@ -3,7 +3,7 @@
 import { S, rerender, hoje, resumoDia, pesoRecente, agoraMin } from "../../js/state.js";
 import { log, api } from "../../js/sync.js";
 import { md } from "../../js/ui.js";
-import { lerDia, notaSintomasDia, mediasPorSemana, piorouTresSemanas, segundaDe, semanaParaFechar, pedidoDeAnalise, linkClaude, HUMORES, FOMES } from "../../js/diario.js";
+import { lerDia, notaSintomasDia, mediasPorSemana, piorouTresSemanas, segundaDe, semanaParaFechar, periodosDeAnalise, pedidoDeAnalise, linkClaude, HUMORES, FOMES } from "../../js/diario.js";
 import { SINTOMAS, lerSintoma, diaDoTratamento } from "../../js/tratamento.js";
 import { metaAgua, somaDias, diaSemana, DIAS_SEMANA } from "../../js/plan.js";
 import { esc, icon, fmt, litros, topo, abrirFolha, fecharFolha, toast } from "../ui.js";
@@ -53,10 +53,21 @@ const ultimosDias = (n, pid) => Array.from({ length: n }, (_, i) => dia(somaDias
 
 export const semanaAFechar = (pid = S.pessoa) => semanaParaFechar(hoje(), agoraMin(), (ate) => !!log.get("week", ate, pid));
 
-/** Resumo da semana a fechar (até hoje, sem dias futuros) para o fechamento e o relatório. */
-function resumoSemana(pid) {
-  const { de: seg, ate: dom } = semanaAFechar(pid);
-  const ds = ultimosDias(14, pid).filter((d) => d.data >= seg && d.data <= dom);
+/** Período escolhido no cartão do Claude; o padrão é a semana a fechar (na segunda de manhã, a passada). */
+let periodoEscolhido = null;
+function periodoAtual(pid) {
+  const ps = periodosDeAnalise(hoje());
+  return ps.find((x) => x.id === periodoEscolhido) || ps[semanaAFechar(pid).de < ps[0].de ? 1 : 0];
+}
+function diasDoPeriodo(de, ate, pid) {
+  const out = [];
+  for (let d = de; d <= ate && d <= hoje(); d = somaDias(d, 1)) out.push(dia(d, pid));
+  return out;
+}
+
+/** Resumo de um período (até hoje, sem dias futuros) para o fechamento da semana, o cartão do Claude e o relatório. */
+function resumoSemana(pid, { de: seg, ate: dom } = semanaAFechar(pid)) {
+  const ds = diasDoPeriodo(seg, dom, pid);
   const comPlano = ds.filter((d) => d.total);
   const soma = (k) => comPlano.reduce((a, d) => a + (d[k] || 0), 0);
   const media = (k) => (comPlano.length ? Math.round(soma(k) / comPlano.length) : null);
@@ -77,15 +88,15 @@ function textoResumo(s) {
     s.sintomas != null ? `sintomas ${String(s.sintomas).replace(".", ",")} de 15 (média dos dias fechados)` : `${s.anotados} sintoma(s) anotado(s)`].filter(Boolean).join(" · ");
 }
 function relatorio(pid) {
-  const p = pessoa(), s = resumoSemana(pid);
-  const linhas = ultimosDias(7, pid).reverse().map((d) => {
+  const p = pessoa(), per = periodoAtual(pid), s = resumoSemana(pid, per);
+  const linhas = diasDoPeriodo(per.de, per.ate, pid).map((d) => {
     const f = d.fechamento;
     return `${ddmm(d.data)}: ${d.total ? `${d.feitas}/${d.total} refeições` : "sem plano"}, água ${litros(d.agua)} L` +
       (d.sintomas.length ? `, sintomas: ${d.sintomas.map((x) => x.rotulo).join("; ")}` : "") +
       (f ? `, fechamento: ${[f.humor && `humor ${f.humor}`, f.energia && `energia ${f.energia}/5`, f.bristol && `Bristol ${f.bristol}`, notaSintomasDia(f) && `sintomas ${notaSintomasDia(f)}/15`, f.texto].filter(Boolean).join(", ")}` : "");
   });
-  return `Mesa · semana de ${p.nome} (${ddmm(s.de)} a ${ddmm(s.ate)})\n${textoResumo(s)}\n\n${linhas.join("\n")}\n\n` +
-    "Analise a semana: o que funcionou, o que não funcionou e o que mudar na próxima. Linguagem simples.";
+  return `Mesa · ${per.oque} de ${p.nome} (${ddmm(s.de)} a ${ddmm(s.ate)})\n${textoResumo(s)}\n\n${linhas.join("\n")}\n\n` +
+    `Analise ${per.oque}: o que funcionou, o que não funcionou e o que mudar ${per.mes ? "no próximo mês" : "na próxima semana"}. Linguagem simples.`;
 }
 
 // ---------- tela ----------
@@ -105,13 +116,15 @@ export function render() {
   const kid = !!p.crianca;
   const piora = !kid && piorouTresSemanas(mediasPorSemana(ultimosDias(56, pid)), hoje());
   const as = analisesDe(pid);
-  const s = resumoSemana(pid);
+  const per = periodoAtual(pid), s = resumoSemana(pid, per);
   return `<div class="page diario">${topo("Diário", p.nome)}
     ${piora ? `<div class="glass card aviso-dia alerta medico"><b>Os sintomas pioraram 3 semanas seguidas.</b> Isso pede avaliação: procure um médico.</div><div class="gap"></div>` : ""}
     <div class="go"><button class="btn cta" data-act="fechar-dia">${icon("notebook-pen", "sm")}Fechar o dia</button>${kid ? "" : `<button class="btn" data-act="fechar-semana">Fechar a semana</button>`}</div>
     <div class="sec" style="margin-top:1.25rem"><span>Claude</span></div>
-    <div class="glass card"><p class="muted" style="margin:0 0 .625rem">${esc(textoResumo(s))}</p>
-      <div class="go"><a class="btn cta" href="${esc(linkClaude(pedidoDeAnalise({ nome: p.nome, de: s.de, ate: s.ate })))}" target="_blank" rel="noopener">${icon("sparkles", "sm")}Pedir análise</a>
+    <div class="glass card"><div class="chips" role="group" aria-label="Período da análise">${periodosDeAnalise(hoje()).map((x) =>
+      `<button class="chip ${x.id === per.id ? "on" : ""}" data-act="analise-periodo" data-v="${x.id}" aria-pressed="${x.id === per.id}">${x.rotulo}</button>`).join("")}</div>
+      <p class="muted" style="margin:.625rem 0">${ddmm(per.de)} a ${ddmm(per.ate)} · ${esc(textoResumo(s))}</p>
+      <div class="go"><a class="btn cta" href="${esc(linkClaude(pedidoDeAnalise({ nome: p.nome, ...per })))}" target="_blank" rel="noopener">${icon("sparkles", "sm")}Pedir análise</a>
         <button class="btn" data-act="copiar-relatorio">Copiar relatório</button><button class="btn txt" data-act="colar-analise">Colar resposta</button></div></div>
     ${as.length ? `<div class="sec" style="margin-top:1.25rem"><span>Análises</span></div><div class="regras">${as.slice(0, 6).map((a) => `<button class="glass card analise-item" data-act="ler-analise" data-id="${esc(a.id)}">
       <div class="lado-a-lado"><b>${esc(a.titulo)}</b><small class="muted">${ddmm(a.data)}${a.lida ? "" : " · nova"}</small></div><div class="md">${md(a.texto.length > 220 ? a.texto.slice(0, 220) + "…" : a.texto)}</div></button>`).join("")}</div>` : ""}
@@ -205,5 +218,6 @@ export const acts = {
     } catch (e) { toast("Não consegui guardar (sem internet?)"); }
   },
   "ler-analise": (b) => abrirAnalise(S.pessoa, b.dataset.id),
+  "analise-periodo": (b) => { periodoEscolhido = b.dataset.v; rerender(); },
   "ir-dia": (b) => { if (S.plano.dias.some((x) => x.data === b.dataset.d)) { S.data = b.dataset.d; location.hash = "hoje"; } },
 };

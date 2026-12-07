@@ -61,11 +61,25 @@ export function semanaParaFechar(data, minutos, fechada) {
   return { de: seg, ate: mais(seg, 6) };
 }
 
-/** Pedido já escrito para o Claude (com o conector da Mesa ligado no claude.ai). */
-export function pedidoDeAnalise({ nome, de, ate }) {
-  return `Analise ${nome === "família" ? "a semana da família" : `a semana de ${nome}`} na Mesa (${de} a ${ate}). ` +
-    "Use contexto_da_familia para ler os fechamentos do dia e da semana, adesão, água, sintomas, tratamento e doses. " +
-    "Diga em linguagem simples o que funcionou, o que não funcionou e o que mudar na próxima semana. " +
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+/** Períodos que dá para pedir ao Claude no Diário. O atual (semana ou mês) vai até hoje. */
+export function periodosDeAnalise(hoje) {
+  const seg = segundaDe(hoje), m1 = `${hoje.slice(0, 8)}01`, mp = `${mais(m1, -1).slice(0, 8)}01`;
+  const mes = (d) => MESES[Number(d.slice(5, 7)) - 1];
+  return [
+    { id: "semana", rotulo: "Esta semana", oque: "a semana", de: seg, ate: mais(seg, 6) },
+    { id: "semana-passada", rotulo: "Semana passada", oque: "a semana passada", de: mais(seg, -7), ate: mais(seg, -1) },
+    { id: "mes", rotulo: "Este mês", oque: `o mês de ${mes(m1)}`, de: m1, ate: mais(`${mais(m1, 31).slice(0, 8)}01`, -1), mes: true },
+    { id: "mes-passado", rotulo: "Mês passado", oque: `o mês de ${mes(mp)}`, de: mp, ate: mais(m1, -1), mes: true },
+  ];
+}
+
+/** Pedido já escrito para o Claude (com o conector da Mesa ligado no claude.ai). Sem `oque`, é a semana. */
+export function pedidoDeAnalise({ nome, de, ate, oque = "a semana", mes = false }) {
+  return `Analise ${oque} ${nome === "família" ? "da família" : `de ${nome}`} na Mesa (${de} a ${ate}). ` +
+    `Use contexto_da_familia com de="${de}" e ate="${ate}" para ler os fechamentos do dia e da semana, adesão, água, sintomas, tratamento e doses. ` +
+    `Diga em linguagem simples o que funcionou, o que não funcionou e o que mudar ${mes ? "no próximo mês" : "na próxima semana"}. ` +
     "Depois grave a análise no app com gravar_analise (primeiro com so_validar=true, mostre o texto e só grave depois que eu confirmar).";
 }
 

@@ -276,28 +276,49 @@ export function planoEmPartes(bruto, { de, ate, sem_dias } = {}) {
   return { dias: parte, datas };
 }
 
-async function contextoFamilia(env, dias) {
+const ehData = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
+
+/** Período pedido: de/ate (semana passada, mês…) ou os últimos `dias`. Futuro vira hoje; no máximo 1 ano para trás. */
+export function periodoDoContexto(hoje, { dias, de, ate } = {}) {
+  const fim = ehData(ate) && ate < hoje ? ate : hoje;
+  let desde = ehData(de) ? de : addDays(hoje, -Math.max(7, Math.min(120, Number(dias) || 45)));
+  if (desde < addDays(hoje, -365)) desde = addDays(hoje, -365);
+  if (desde > fim) throw new Error(`Período vazio: de (${de}) depois de ate (${fim}).`);
+  return { desde, fim };
+}
+
+async function contextoFamilia(env, a = {}) {
   const hoje = localDate(Date.now(), tzOf(env));
-  const desde = addDays(hoje, -Math.max(7, Math.min(120, Number(dias) || 45)));
+  const { desde, fim } = periodoDoContexto(hoje, a);
   const { info, plano, historico } = await planoVigente(env, hoje);
   const { results } = await (await db(env))
     .prepare(`SELECT kind, day, person, k, v FROM log WHERE deleted = 0 AND day >= ? AND kind IN ('weight','feedback','symptom','test','eaten','swap','trained','partial','checkin','water','aceite','pulse','dose','sideeffect','day','week') ORDER BY day`)
     .bind(addDays(hoje, -365)).all();
-  const r = results.filter((x) => x.kind === "weight" || x.kind === "test" || x.day >= desde); // peso e testes: o ano todo
+  const r = results.filter((x) => x.kind === "weight" || x.kind === "test" || (x.day >= desde && x.day <= fim)); // peso e testes: o ano todo
   const valor = new Map(results.map((x) => [`${x.kind}|${x.day}|${x.person}|${x.k}`, x.v]));
   const por = (kind) => r.filter((x) => x.kind === kind);
 
-  const adesao = {};
-  for (const p of plano?.pessoas || []) {
-    const diasPlano = plano.dias.filter((d) => d.data >= desde && d.data <= hoje && d.data >= plano.inicio);
-    const planejadas = diasPlano.reduce((n, d) => n + (d.refeicoes[p.id]?.length || 0), 0);
-    const feitas = por("eaten").filter((x) => x.person === p.id && diasPlano.some((d) => d.data === x.day)).length;
-    adesao[p.id] = { refeicoesPlanejadas: planejadas, marcadasComoFeitas: feitas, percentual: planejadas ? Math.round((feitas / planejadas) * 100) : null };
+  // adesão pelos planos que cobriram o período (mês passado pode ser de outro plano); cada dia conta uma vez, pelo mais novo
+  const planos = [];
+  for (const h of historico.filter((h) => h.kind === "v2" && h.from <= fim && h.to >= desde)) {
+    const pl = h.id === info?.id ? plano : await lerPlanoBruto(env, h.id).then((b) => b && normalizarPlano(b).plano).catch(() => null);
+    if (pl) planos.push(pl);
   }
+  const contados = new Set(), adesao = {}, feitosEm = new Set(por("eaten").map((x) => `${x.day}|${x.person}|${x.k}`));
+  for (const pl of planos) for (const d of pl.dias) {
+    if (d.data < desde || d.data > fim || d.data < pl.inicio || contados.has(d.data)) continue;
+    contados.add(d.data);
+    for (const [pid, refs] of Object.entries(d.refeicoes)) {
+      const a = (adesao[pid] ||= { refeicoesPlanejadas: 0, marcadasComoFeitas: 0 });
+      a.refeicoesPlanejadas += refs.length;
+      a.marcadasComoFeitas += refs.filter((m) => feitosEm.has(`${d.data}|${pid}|${m.id}`)).length;
+    }
+  }
+  for (const a of Object.values(adesao)) a.percentual = a.refeicoesPlanejadas ? Math.round((a.marcadasComoFeitas / a.refeicoesPlanejadas) * 100) : null;
   const pesos = {};
   for (const x of por("weight")) (pesos[x.person] ||= []).push([x.day, Number(x.v)]);
   return {
-    hoje, periodoAnalisado: { de: desde, ate: hoje },
+    hoje, periodoAnalisado: { de: desde, ate: fim },
     planoAtual: info && plano ? { id: info.id, titulo: plano.titulo, de: plano.inicio, ate: plano.fim, publicadoPor: info.by || "",
       pessoas: plano.pessoas.map((p) => ({ id: p.id, nome: p.nome, resumo: p.resumo, metas: p.metas, restricoes: p.restricoes, suplementos: p.suplementos })) } : null,
     planosAnteriores: historico.slice(0, 6).map((h) => ({ titulo: h.title, de: h.from, ate: h.to })),
@@ -354,8 +375,10 @@ function ferramentasMcp(env, ctx) {
   return [
     { name: "contexto_da_familia", title: "Contexto da família",
       description: "Plano atual (pessoas e metas), pesos, feedback diário e semanal, diário de sintomas, resultados de testes (e o resumo por alimento de todos os meses), alimentos que mais aparecem nos dias com sintoma (comidaXSintoma: padrão, não prova), água, aceitação da criança (comeu bem/pouco/recusou), refeições comidas em parte (outra = comeu no lugar; com tambem=true, comeu além da refeição), trocas de opção e adesão. Use antes de montar o plano novo.",
-      inputSchema: { type: "object", properties: { dias: { type: "integer", description: "Quantos dias para trás analisar (padrão 45)." } } },
-      annotations: leitura, run: (a) => contextoFamilia(env, a.dias) },
+      inputSchema: { type: "object", properties: { dias: { type: "integer", description: "Quantos dias para trás analisar (padrão 45)." },
+        de: { type: "string", description: "Início do período (AAAA-MM-DD), para analisar uma semana ou mês fechado; usa no lugar de dias." },
+        ate: { type: "string", description: "Fim do período (AAAA-MM-DD); padrão hoje." } } },
+      annotations: leitura, run: (a) => contextoFamilia(env, a) },
     { name: "plano_atual", title: "Plano atual (JSON)",
       description: "O plano em vigor (formato plano-familia/2), para continuar ou ajustar. Plano grande vem em partes: sem filtro e acima de 60 KB, vem o cabeçalho com a lista de datas; peça os dias com de/ate (até 7 dias por vez).",
       inputSchema: { type: "object", properties: {

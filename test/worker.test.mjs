@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import worker, { ponteGravar, ponteLer, ponteCompras, planoEmPartes } from "../src/worker.js";
-import { localToEpoch, localDate, dueBetween } from "../src/schedule.js";
+import worker, { ponteGravar, ponteLer, ponteCompras, planoEmPartes, periodoDoContexto } from "../src/worker.js";
+import { localToEpoch, localDate, dueBetween, addDays } from "../src/schedule.js";
 import { DatabaseSync } from "node:sqlite";
 
 const TZ = "America/Sao_Paulo";
@@ -100,6 +100,14 @@ function planoPara(date) {
     } }],
   };
 }
+
+test("período do contexto: de/ate, futuro vira hoje, no máximo 1 ano", () => {
+  assert.deepEqual(periodoDoContexto("2026-12-07", {}), { desde: "2026-10-23", fim: "2026-12-07" }, "padrão: 45 dias");
+  assert.deepEqual(periodoDoContexto("2026-12-07", { de: "2026-12-07", ate: "2026-12-13" }), { desde: "2026-12-07", fim: "2026-12-07" });
+  assert.deepEqual(periodoDoContexto("2026-12-07", { de: "2026-11-01", ate: "2026-11-30" }), { desde: "2026-11-01", fim: "2026-11-30" });
+  assert.equal(periodoDoContexto("2026-12-07", { de: "2020-01-01" }).desde, "2025-12-07");
+  assert.throws(() => periodoDoContexto("2026-12-07", { de: "2026-12-10" }), /Período vazio/);
+});
 
 test("fuso: 07:00 em São Paulo é 10:00 UTC", () => {
   assert.equal(new Date(localToEpoch("2026-10-08", "07:00", TZ)).toISOString(), "2026-10-08T10:00:00.000Z");
@@ -872,7 +880,13 @@ test("tratamento: rotas validadas, 'Tomei' no lembrete da refeição e o Claude 
 });
 
 test("diário: fechamento do dia validado, média de sintomas por semana, piora por 3 semanas e o pedido ao Claude", async () => {
-  const { lerDia, notaSintomasDia, mediasPorSemana, piorouTresSemanas, segundaDe, pedidoDeAnalise, linkClaude } = await import("../public/js/diario.js");
+  const { lerDia, notaSintomasDia, mediasPorSemana, piorouTresSemanas, segundaDe, pedidoDeAnalise, linkClaude, periodosDeAnalise } = await import("../public/js/diario.js");
+  const ps = Object.fromEntries(periodosDeAnalise("2026-12-07").map((x) => [x.id, [x.de, x.ate]]));
+  assert.deepEqual(ps, { semana: ["2026-12-07", "2026-12-13"], "semana-passada": ["2026-11-30", "2026-12-06"], mes: ["2026-12-01", "2026-12-31"], "mes-passado": ["2026-11-01", "2026-11-30"] });
+  assert.deepEqual(periodosDeAnalise("2026-03-15").slice(2).map((x) => [x.de, x.ate, x.oque]),
+    [["2026-03-01", "2026-03-31", "o mês de março"], ["2026-02-01", "2026-02-28", "o mês de fevereiro"]], "fevereiro e virada de mês");
+  assert.equal(periodosDeAnalise("2027-01-04")[3].de, "2026-12-01", "mês passado atravessa o ano");
+  assert.match(pedidoDeAnalise({ nome: "Marina", ...periodosDeAnalise("2026-12-07")[3] }), /^Analise o mês de novembro de Marina .*no próximo mês/);
   assert.deepEqual(lerDia(JSON.stringify({ humor: 9, fome: "bem", texto: "x".repeat(500), sintomas: { gases: 2, inchaco: 7, zzz: 1 }, bristol: 4, energia: 6 })),
     { humor: null, fome: "bem", texto: "x".repeat(280), sintomas: { gases: 2, inchaco: 3 }, bristol: 4, energia: null }, "valores fora da faixa saem ou são cortados");
   assert.equal(notaSintomasDia({ sintomas: { gases: 2, inchaco: 1 } }), 3);
@@ -884,7 +898,8 @@ test("diário: fechamento do dia validado, média de sintomas por semana, piora 
   assert.deepEqual(ms.map((s) => [s.semana, s.media]), [["2026-11-02", 1], ["2026-11-09", 2], ["2026-11-16", 4], ["2026-11-23", 6]]);
   assert.equal(piorouTresSemanas(ms.slice(0, 3), "2026-12-01"), false, "2 subidas não bastam (regra completa no teste da revisão)");
   const pedido = pedidoDeAnalise({ nome: "Rafael", de: "2026-11-16", ate: "2026-11-22" });
-  assert.match(pedido, /contexto_da_familia/);
+  assert.match(pedido, /contexto_da_familia com de="2026-11-16" e ate="2026-11-22"/);
+  assert.match(pedido, /^Analise a semana de Rafael/);
   assert.match(pedido, /gravar_analise/);
   assert.ok(linkClaude(pedido).startsWith("https://claude.ai/new?q="));
   assert.ok(decodeURIComponent(linkClaude(pedido).split("q=")[1]).includes("Rafael"));
@@ -937,6 +952,19 @@ test("diário no servidor: fechamentos no contexto, gravar_analise (validar ante
   const c = (await tool("contexto_da_familia")).dado;
   assert.equal(c.fechamentosDoDia[0].energia, 4);
   assert.equal(c.fechamentosDaSemana[0].texto, "semana boa");
+
+  // período fechado (semana passada, mês passado): só os dias dele, e a adesão pelo plano que valia naquela época
+  const antes = addDays(hoje, -40);
+  assert.equal((await call("POST", "/api/plan", { plano: { ...planoPara(antes), titulo: "Plano Antigo" } })).status, 200);
+  await call("POST", "/api/plan", { plano: planoPara(hoje) }); // o atual volta a ser o mais novo
+  await call("POST", "/api/log", { ops: [{ kind: "eaten", day: antes, person: "rafael", k: "1300-almoco", v: "1" },
+    { kind: "day", day: antes, person: "rafael", k: "", v: JSON.stringify({ humor: "mal" }) }] });
+  const velho = (await tool("contexto_da_familia", { de: antes, ate: antes })).dado;
+  assert.deepEqual(velho.periodoAnalisado, { de: antes, ate: antes });
+  assert.deepEqual(velho.fechamentosDoDia.map((f) => f.dia), [antes], "o dia de hoje fica fora do período");
+  assert.deepEqual(velho.adesao.rafael, { refeicoesPlanejadas: 1, marcadasComoFeitas: 1, percentual: 100 }, "adesão pelo plano antigo");
+  assert.equal(velho.adesao.marina.percentual, 0);
+  assert.equal((await tool("contexto_da_familia", { de: hoje, ate: antes })).erro, true, "de depois de ate é recusado");
   const a = { pessoa: "rafael", titulo: "Semana de 16/11", texto: "Água melhorou; gases caíram nos dias sem feijão." };
   const v = await tool("gravar_analise", { ...a, so_validar: true });
   assert.equal(v.erro, false);
