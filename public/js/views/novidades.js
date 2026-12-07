@@ -3,6 +3,10 @@
 
 export const NOVIDADES = [
   {
+    versao: "3.0.9", data: "2026-12-07", titulo: "Análise da semana passada e do mês",
+    itens: ["**Diário → Claude:** agora dá para escolher o que o Claude analisa: esta semana, a semana passada, este mês ou o mês passado. O resumo e o “Copiar relatório” acompanham a escolha."],
+  },
+  {
     versao: "3.0.8", data: "2026-12-03", titulo: "Mais comida na busca",
     itens: [
       "**Comi outra coisa / Comi também:** a lista passou de 83 para quase 300 comidas do dia a dia: arroz, feijão, bifes, parmegiana, pães, frios, frutas, salgados, lanches de padaria, pratos feitos, doces e bebidas.",

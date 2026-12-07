@@ -415,6 +415,12 @@ ok(JSON.parse(sem?.v || "{}").texto === "Semana boa, menos gases" && (sem.day ==
 await p.keyboard.press("Escape");
 await pausa(300);
 ok(await p.isVisible(".sint-grafico"), "gráfico de sintomas por semana no Diário");
+await p.click("[data-act=analise-periodo][data-v=mes-passado]");
+const pedidoMes = decodeURIComponent((await p.getAttribute(".diario a[href^='https://claude.ai/new?q=']", "href")).split("q=")[1]);
+ok(/^Analise o mês de \S+ de .*contexto_da_familia com de="\d{4}-\d{2}-01"/.test(pedidoMes) && await p.isVisible("[data-act=analise-periodo][data-v=mes-passado].on"),
+  "Diário: dá para pedir a análise do mês passado (e o pedido leva as datas)");
+await p.click("[data-act=analise-periodo][data-v=semana-passada]");
+ok(/^Analise a semana passada/.test(decodeURIComponent((await p.getAttribute(".diario a[href^='https://claude.ai/new?q=']", "href")).split("q=")[1])), "Diário: e da semana passada");
 await shot("v3-71-diario");
 // análise do Claude: pelo conector (CI) ou semeada na API falsa (local)
 await p.evaluate(async () => {
