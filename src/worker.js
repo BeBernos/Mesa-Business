@@ -292,7 +292,7 @@ async function contextoFamilia(env, a = {}) {
   const { desde, fim } = periodoDoContexto(hoje, a);
   const { info, plano, historico } = await planoVigente(env, hoje);
   const { results } = await (await db(env))
-    .prepare(`SELECT kind, day, person, k, v FROM log WHERE deleted = 0 AND day >= ? AND kind IN ('weight','feedback','symptom','test','eaten','swap','trained','partial','checkin','water','aceite','pulse','dose','sideeffect','day','week') ORDER BY day`)
+    .prepare(`SELECT kind, day, person, k, v FROM log WHERE deleted = 0 AND day >= ? AND kind IN ('weight','feedback','symptom','test','eaten','skip','swap','trained','partial','checkin','water','aceite','pulse','dose','sideeffect','day','week') ORDER BY day`)
     .bind(addDays(hoje, -365)).all();
   const r = results.filter((x) => x.kind === "weight" || x.kind === "test" || (x.day >= desde && x.day <= fim)); // peso e testes: o ano todo
   const valor = new Map(results.map((x) => [`${x.kind}|${x.day}|${x.person}|${x.k}`, x.v]));
@@ -329,6 +329,7 @@ async function contextoFamilia(env, a = {}) {
     resultadosDeTestes: por("test").map((x) => ({ dia: x.day, pessoa: x.person, teste: x.k, resultado: x.v })),
     respostasDasPerguntas: por("checkin").map((x) => ({ dia: x.day, pessoa: x.person, pergunta: x.k, resposta: x.v })),
     refeicoesComidasEmParte: por("partial").map((x) => ({ dia: x.day, pessoa: x.person, refeicao: x.k, ...lerJsonSeguro(x.v) })),
+    refeicoesPuladas: por("skip").filter((x) => !valor.has(`eaten|${x.day}|${x.person}|${x.k}`)).map((x) => ({ dia: x.day, pessoa: x.person, refeicao: x.k })),
     trocasDeOpcao: por("swap").map((x) => ({ dia: x.day, pessoa: x.person, refeicao: x.k, opcaoEscolhida: Number(x.v) + 1 })),
     naoTreinou: por("trained").filter((x) => x.v === "0").map((x) => ({ dia: x.day, pessoa: x.person })),
     aguaMl: por("water").map((x) => ({ dia: x.day, pessoa: x.person, ml: Number(x.v) })),
@@ -476,7 +477,7 @@ ${JSON.stringify(exemploDoFormato())}` },
 // ---------- registro compartilhado (D1): comi, compras, peso, sintomas, testes ----------
 // Uma linha por fato; o celular manda "ops" e puxa o que mudou desde o último "since".
 
-const KINDS = new Set(["eaten", "shop", "shopx", "weight", "symptom", "test", "trained", "swap", "feedback", "partial", "checkin", "burn", "water", "aceite", "dose", "sideeffect", "day", "week"]);
+const KINDS = new Set(["eaten", "skip", "shop", "shopx", "weight", "symptom", "test", "trained", "swap", "feedback", "partial", "checkin", "burn", "water", "aceite", "dose", "sideeffect", "day", "week"]);
 const dbReady = new WeakMap(); // por banco: cria a tabela uma vez por instância do Worker
 function db(env) {
   if (!dbReady.has(env.DB)) {

@@ -95,6 +95,7 @@ Duas famílias, as duas embutidas no app (`/fonts`):
 | **Linhas** (`.rows` / `.row`) | Ajustes, listas | Grupo com cantos de `1rem`, linhas separadas por `--line`, ícone à esquerda e seta à direita. |
 | **Cartão do celular** (`.perfil`) | Ajustes | Avatar com a inicial na cor de quem o celular abre, nome do aparelho e a quem avisa. |
 | **Avisos do dia** (`.aviso-dia`) | Hoje | Cartões de vidro; `.alerta` com borda quente; `.medico` para sinais que pedem consulta. |
+| **Trava da marcação** (`.aviso-dia.trava`) | Hoje (só no celular da Marina) | Cadeado + o que falta marcar (dela e do Theo), com **Comi** e **Pulei** em cada linha; embaixo, quantos dias faltam para soltar. |
 | **Botão flutuante** (`.fab`) | Hoje | O "+" para anotar sintoma, água ou efeito. |
 | **Modo cozinha** (`.cozinha`) | Preparo | Letra grande, um passo por vez, cronômetros, tela sempre acesa. |
 | **Entrada** (`.entrada`) | Abrir / destravar | O prato se desenha, os três pontos entram, e o botão da digital pulsa — a digital só é pedida no toque. |

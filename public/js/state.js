@@ -41,6 +41,8 @@ export const dia = () => (S.plano ? diaDe(S.plano, S.data) : null);
 export const cor = (pid) => (["rafael", "marina", "theo"].includes(pid) ? `var(--${pid})` : S.plano?.pessoas.find((p) => p.id === pid)?.cor || "var(--rafael)");
 
 export const comeu = (data, pid, mealId) => !!log.get("eaten", data, pid, mealId);
+/** Marcou "pulei" (não comeu, mas marcou). */
+export const pulou = (data, pid, mealId) => !comeu(data, pid, mealId) && !!log.get("skip", data, pid, mealId);
 /** O que ficou de fora da refeição (registro "partial"): { fora: [nomes], outra: texto, outraKcal }. */
 export function parcial(data, pid, mealId) {
   const r = log.get("partial", data, pid, mealId);

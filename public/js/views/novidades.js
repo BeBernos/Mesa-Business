@@ -3,6 +3,14 @@
 
 export const NOVIDADES = [
   {
+    versao: "3.0.10", data: "2026-12-11", titulo: "Marcar para ver a próxima",
+    itens: [
+      "**No celular da Marina:** a próxima refeição dela e do Theo só aparece depois que a anterior, dela e do Theo, estiver marcada. Um cartão mostra o que falta, com **Comi** e **Pulei** ali mesmo. Se ontem ficou algo sem marcar, ele aparece primeiro.",
+      "**A trava sai sozinha** depois de 7 dias seguidos com tudo marcado e **volta sozinha** se um dia ficar sem marcar. O cartão mostra quantos dias já foram.",
+      "**Pulei (não comi):** segure uma refeição e toque em “Pulei” quando não comeu. Fica marcada sem contar como comida, para todos.",
+    ],
+  },
+  {
     versao: "3.0.9", data: "2026-12-07", titulo: "Análise da semana passada e do mês",
     itens: ["**Diário → Claude:** agora dá para escolher o que o Claude analisa: esta semana, a semana passada, este mês ou o mês passado. O resumo e o “Copiar relatório” acompanham a escolha."],
   },
