@@ -634,6 +634,30 @@ await pausa(1500);
 ok((await p2.$$eval(".tl .meal.done", (l) => l.length)) === feitas1, `o segundo celular vê as mesmas refeições marcadas (${feitas1})`);
 await ctx2.close();
 
+// ---------- trava da marcação: só no celular que abre na Marina (o almoço do Theo já foi marcado acima) ----------
+const ctx3 = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, timezoneId: tz, locale: "pt-BR" });
+await ctx3.addInitScript(() => { if (!localStorage.getItem("app_device_id")) localStorage.setItem("app_device_id", JSON.stringify("e2e-v3-marina")); });
+const p3 = await ctx3.newPage();
+p3.on("pageerror", (e) => erros.push("celular da Marina: " + e.message));
+await p3.request.post(base + "/api/login", { data: { password: senha } }).catch(() => {});
+await p3.request.put(base + "/api/devices/e2e-v3-marina", { data: { name: "Marina", persons: ["marina"], viewPerson: "marina" } }).catch(() => {});
+await p3.addInitScript((v) => localStorage.setItem("app_versao_vista", JSON.stringify(v)), (await import("../public/js/views/novidades.js")).VERSAO);
+await p3.goto(base + "/v3/#hoje");
+await p3.waitForSelector(".aviso-dia.trava", { timeout: 15000 });
+await pausa(800);
+const visiveis = () => p3.$$eval(".tl .corpo", (l) => l.length);
+ok((await visiveis()) === 1, "trava da marcação: no celular da Marina só aparece a primeira refeição sem marcar");
+await p3.screenshot({ path: `${SHOTS}/v3-90-trava.png` });
+await p3.click(".trava [data-act=trava-pulei]");
+await pausa(400);
+ok(await p3.isVisible(".tl .ex >> text=pulou"), "trava da marcação: 'Pulei' no cartão marca a refeição como 'pulou'");
+for (let i = 0; i < 3 && (await p3.isVisible(".aviso-dia.trava")); i++) { await p3.click(".trava [data-act=trava-comi] >> nth=0"); await pausa(400); }
+ok((await visiveis()) === 3 && !(await p3.isVisible(".aviso-dia.trava")), "trava da marcação: com as anteriores marcadas (dela e do Theo), aparecem as próximas e o cartão sai");
+await p3.click(".who [data-p=rafael]");
+await pausa(400);
+ok(!(await p3.isVisible(".aviso-dia.trava")), "trava da marcação: não vale para o Rafael");
+await ctx3.close();
+
 // ---------- subir plano pelo app (arquivo) ----------
 await p.evaluate(() => { location.hash = "ajustes"; });
 await p.click("[data-act=aj-menu]").catch(() => {});

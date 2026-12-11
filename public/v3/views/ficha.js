@@ -1,6 +1,6 @@
 // Ficha da refeição numa folha: ingredientes (cru/pronto), só parte, comeu outra coisa, opções, porções da família.
 // Grava pelas regras de js/acoes.js.
-import { S, rerender, resumoDia, comeu, parcial, escolhida, cor, futuro, AVISO_FUTURO } from "../../js/state.js";
+import { S, rerender, resumoDia, comeu, pulou, parcial, escolhida, cor, futuro, AVISO_FUTURO } from "../../js/state.js";
 import { log } from "../../js/sync.js";
 import { fmtQtd, cozido, consumido } from "../../js/plan.js";
 import { salvarParte, trocarOpcao, definirAceite, foto, restaurar } from "../../js/acoes.js";
@@ -20,6 +20,7 @@ export const aceiteDe = (id) => (comeu(S.data, S.pessoa, id) ? log.get("aceite",
 export function extraDoCartao(m) {
   const p = comeu(S.data, S.pessoa, m.id) && parcial(S.data, S.pessoa, m.id);
   const out = [];
+  if (pulou(S.data, S.pessoa, m.id)) out.push("pulou");
   if (p && (p.fora?.length || p.outra)) out.push(`${p.tambem ? "comeu também" : p.outra ? "outra coisa" : "comeu parte"}${crianca() ? "" : ` · ~${fmt(consumido(m, p.fora || [], p.outraKcal, p.outraProt).kcal)} kcal`}`);
   if (m.alternativas?.length) out.push(m.escolha ? `trocada · opção ${m.numero || m.escolha + 1}` : `${m.alternativas.length + 1} opções`);
   return out.map(esc).join(" · ");

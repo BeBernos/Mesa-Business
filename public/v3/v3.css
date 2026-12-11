@@ -431,3 +431,6 @@ details.nota-plano summary { cursor: pointer; }
   .fab { right: calc(50% - 34rem + 1rem); }
   .nav a { max-width: 9rem; }
 }
+/* trava da marcação (celular da Marina): o que falta marcar, com Comi/Pulei ali mesmo */
+.aviso-dia.trava { margin-top: .75rem; }
+.aviso-dia.trava .rows { margin: .625rem 0 .25rem; }
