@@ -901,6 +901,10 @@ test("diário: fechamento do dia validado, média de sintomas por semana, piora 
   assert.match(pedido, /contexto_da_familia com de="2026-11-16" e ate="2026-11-22"/);
   assert.match(pedido, /^Analise a semana de Rafael/);
   assert.match(pedido, /gravar_analise/);
+  const fam = pedidoDeAnalise({ nome: "família", pessoa: "familia", de: "2026-11-16", ate: "2026-11-22" });
+  assert.match(fam, /^Analise a semana da família inteira/);
+  assert.match(fam, /gravar_analise e pessoa="familia"/, "o pedido diz ao Claude onde gravar");
+  assert.match(pedidoDeAnalise({ nome: "Marina", pessoa: "marina", de: "2026-11-16", ate: "2026-11-22" }), /pessoa="marina"/);
   assert.ok(linkClaude(pedido).startsWith("https://claude.ai/new?q="));
   assert.ok(decodeURIComponent(linkClaude(pedido).split("q=")[1]).includes("Rafael"));
 });
@@ -970,7 +974,14 @@ test("diário no servidor: fechamentos no contexto, gravar_analise (validar ante
   assert.equal(v.erro, false);
   assert.deepEqual((await call("GET", "/api/analises/rafael")).body, [], "validar não grava");
   assert.equal((await tool("gravar_analise", { ...a, pessoa: "zeca", so_validar: false })).erro, true, "pessoa fora do plano é recusada");
-  assert.equal((await tool("gravar_analise", { ...a, pessoa: "familia", so_validar: false })).erro, true, "'familia' não existe no app: recusa em vez de gravar onde ninguém lê");
+  // a da família: uma só, lida por pessoa (quem leu não recebe de novo; os outros ainda sim)
+  assert.equal((await tool("gravar_analise", { ...a, pessoa: "familia", titulo: "Família · semana", so_validar: false })).erro, false);
+  const fam = (await call("GET", "/api/analises/familia")).body;
+  assert.deepEqual(fam.map((x) => [x.titulo, x.lida, x.lidaPor]), [["Família · semana", false, []]]);
+  assert.equal((await call("PUT", `/api/analises/familia/${fam[0].id}/lida?por=rafael`)).status, 200);
+  assert.equal((await call("PUT", `/api/analises/familia/${fam[0].id}/lida?por=rafael`)).status, 200);
+  assert.deepEqual((await call("GET", "/api/analises/familia")).body[0].lidaPor, ["rafael"], "lida pelo Rafael, ainda nova para a Marina");
+  assert.deepEqual((await call("POST", "/api/analises/familia", { titulo: "Colada", texto: "y", por: "marina" })).body.lidaPor, ["marina"]);
   assert.equal((await call("POST", "/api/analises/zeca", { titulo: "x", texto: "y" })).status, 400, "colar só para quem está no plano");
   assert.equal((await tool("gravar_analise", { ...a, so_validar: false })).erro, false);
   const lista = (await call("GET", "/api/analises/rafael")).body;

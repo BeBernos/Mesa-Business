@@ -13,7 +13,7 @@ Para montar o plano novo:
 4. publicar_rascunho com so_validar=true, mostre o resumo ao Rafael e só publique (so_validar=false) depois que ele confirmar.
 Ao publicar, os celulares da família são avisados na hora.
 Para analisar a semana, a semana passada, o mês (ou o tratamento): contexto_da_familia com de/ate do período (fechamentosDoDia, fechamentosDaSemana, tratamentos, dosesTomadas, analisesAnteriores),
-depois gravar_analise com so_validar=true; mostre o texto ao Rafael e grave (so_validar=false) depois que ele confirmar — a análise aparece no Diário do app.
+depois gravar_analise (pessoa = rafael, marina, theo ou "familia" para a família toda) com so_validar=true; mostre o texto ao Rafael e grave (so_validar=false) depois que ele confirmar — a análise aparece no Diário do app.
 Ideias e problemas que a família escreveu sobre o app: ideias_do_app; para responder, responder_ideia com so_validar=true e grave depois do "sim" do Rafael.`;
 
 export const REGRAS = `Formato "plano-familia/2" (JSON). Regras:

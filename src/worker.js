@@ -339,7 +339,7 @@ async function contextoFamilia(env, a = {}) {
     efeitosColaterais: por("sideeffect").map((x) => ({ dia: x.day, pessoa: x.person, ...lerJsonSeguro(x.v) })),
     fechamentosDoDia: por("day").map((x) => ({ dia: x.day, pessoa: x.person, ...lerDia(x.v) })),
     fechamentosDaSemana: por("week").map((x) => ({ semanaAte: x.day, pessoa: x.person, ...lerJsonSeguro(x.v) })),
-    analisesAnteriores: Object.fromEntries(await Promise.all((plano?.pessoas || []).map(async (p) => [p.id, (await lerAnalises(env, p.id)).slice(0, 3).map(({ data, titulo, texto }) => ({ data, titulo, texto }))]))),
+    analisesAnteriores: Object.fromEntries(await Promise.all([...(plano?.pessoas || []).map((p) => p.id), "familia"].map(async (id) => [id, (await lerAnalises(env, id)).slice(0, 3).map(({ data, titulo, texto }) => ({ data, titulo, texto }))]))),
     custoDaDieta: await (async () => {
       const pc = await precosCesta(env);
       if (!pc || !plano) return null;
@@ -438,17 +438,17 @@ ${JSON.stringify(exemploDoFormato())}` },
         return { publicado: true, id: resposta.id, celularesAvisados: resposta.notified, ...resumoDoPlano(plano, avisos) };
       } },
     { name: "gravar_analise", title: "Gravar a análise no app",
-      description: "Grava a sua análise (da semana, do mês ou do tratamento) no Diário da Mesa; enquanto não for lida, aparece como cartão na Hoje da pessoa. Com so_validar=true só confere e devolve como vai ficar; grave (so_validar=false) depois que o Rafael confirmar. pessoa = id do plano (rafael, marina, theo); para a família, grave uma para cada adulto.",
+      description: "Grava a sua análise (da semana, do mês ou do tratamento) no Diário da Mesa; enquanto não for lida, aparece como cartão na Hoje da pessoa. Com so_validar=true só confere e devolve como vai ficar; grave (so_validar=false) depois que o Rafael confirmar. pessoa = id do plano (rafael, marina, theo) ou familia para a análise da família toda (aparece no Diário e na Hoje de todos).",
       inputSchema: { type: "object", properties: { pessoa: { type: "string" }, titulo: { type: "string" }, texto: { type: "string" }, so_validar: { type: "boolean" } }, required: ["pessoa", "titulo", "texto", "so_validar"] },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       run: async (a) => {
         const hoje = localDate(Date.now(), tzOf(env));
         const { plano } = await planoVigente(env, hoje);
         const pessoas = (plano?.pessoas || []).map((p) => p.id);
-        if (!pessoas.includes(a.pessoa)) throw new Error(`Pessoa desconhecida: use ${pessoas.join(", ")} (para a família, grave uma análise para cada adulto).`);
+        if (a.pessoa !== "familia" && !pessoas.includes(a.pessoa)) throw new Error(`Pessoa desconhecida: use ${pessoas.join(", ")} ou familia (a família toda).`);
         const titulo = cleanStr(String(a.titulo || "").trim(), 80), texto = cleanStr(String(a.texto || "").trim(), 8000);
         if (!titulo || !texto) throw new Error("Precisa de título e texto.");
-        const analise = { id: idAnalise(), data: hoje, titulo, texto, lida: false };
+        const analise = { id: idAnalise(), data: hoje, titulo, texto, lida: false, ...(a.pessoa === "familia" ? { lidaPor: [] } : {}) };
         if (a.so_validar !== false) return { valido: true, vaiGravar: analise };
         const lista = await lerAnalises(env, a.pessoa);
         await gravarChave(env, `analises:${a.pessoa}`, JSON.stringify([analise, ...lista].slice(0, 30)));
@@ -653,8 +653,10 @@ async function rotas(req, env, ctx, url, n) {
     const titulo = cleanStr(String(b.titulo || "").trim(), 80), texto = cleanStr(String(b.texto || "").trim(), 8000);
     if (!titulo || !texto) return json({ error: "Precisa de título e texto" }, 400);
     const { plano: pv } = await planoVigente(env, localDate(Date.now(), tzOf(env)));
-    if (!(pv?.pessoas || []).some((p) => p.id === anl[1])) return json({ error: "Pessoa fora do plano" }, 400);
-    const analise = { id: idAnalise(), data: localDate(Date.now(), tzOf(env)), titulo, texto, lida: true, colada: true };
+    const ids = (pv?.pessoas || []).map((p) => p.id);
+    if (anl[1] !== "familia" && !ids.includes(anl[1])) return json({ error: "Pessoa fora do plano" }, 400);
+    const analise = { id: idAnalise(), data: localDate(Date.now(), tzOf(env)), titulo, texto, lida: true, colada: true,
+      ...(anl[1] === "familia" ? { lidaPor: ids.includes(b.por) ? [b.por] : [] } : {}) };
     await gravarChave(env, `analises:${anl[1]}`, JSON.stringify([analise, ...(await lerAnalises(env, anl[1]))].slice(0, 30)));
     return json(analise);
   }
@@ -662,7 +664,10 @@ async function rotas(req, env, ctx, url, n) {
     const lista = await lerAnalises(env, anl[1]);
     const x = lista.find((y) => y.id === anl[2]);
     if (!x) return json({ error: "Análise não encontrada" }, 404);
-    x.lida = true;
+    // a da família fica lida por pessoa: quem leu não vê de novo, os outros ainda recebem o aviso
+    const por = url.searchParams.get("por");
+    if (anl[1] === "familia") { if (por && /^[\w-]{1,24}$/.test(por)) x.lidaPor = [...new Set([...(x.lidaPor || []), por])]; }
+    else x.lida = true;
     await gravarChave(env, `analises:${anl[1]}`, JSON.stringify(lista));
     return json({ ok: true });
   }
