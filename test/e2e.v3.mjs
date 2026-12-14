@@ -378,10 +378,10 @@ await pausa(400);
 const trat2 = await p.evaluate(() => fetch("/api/tratamento/rafael").then((r) => r.json()));
 ok(trat2.fim == null && trat2.dias === 42, "estender depois de 'parar no fim' desfaz o fim e soma 2 semanas");
 // o + só aparece no dia de hoje (anotar no dia certo)
-await p.click(`.days [data-d="${amanha}"]`);
-await pausa(300);
-ok(!(await p.isVisible(".fab")), "o + não aparece em outro dia");
-await p.click(`.days [data-d="${hoje}"]`);
+// deslizando (no domingo, amanhã já é da outra semana e não está na faixa de dias)
+await arrastar(330, 600, 120, 610); await pausa(400);
+ok((await dia()) === amanha && !(await p.isVisible(".fab")), "o + não aparece em outro dia");
+await arrastar(120, 600, 330, 605); await pausa(400);
 
 // ---------- Diário + Claude (Fase 6) ----------
 await p.evaluate(() => { location.hash = "diario"; });
@@ -431,9 +431,10 @@ await p.evaluate(async () => {
 });
 await p.evaluate(() => { location.hash = "hoje"; });
 await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); // voltou para o app: busca as análises de novo (sem recarregar)
-await p.waitForSelector("[data-act=ler-analise]", { timeout: 8000 });
-ok(await p.isVisible("text=Semana de teste"), "análise não lida aparece como cartão na Hoje");
-await p.click("[data-act=ler-analise]");
+await p.waitForSelector("dialog.folha [data-act=ler-analise]", { timeout: 8000 });
+ok(await p.isVisible("dialog.folha >> text=O Claude deixou uma análise para você") && await p.locator("[data-act=ler-analise]").count() === 2,
+  "análise não lida chega sozinha numa janela e também fica como cartão na Hoje");
+await p.click("dialog.folha [data-act=ler-analise]");
 await p.waitForSelector("dialog.folha >> text=os gases caíram");
 await p.keyboard.press("Escape");
 await pausa(400);
@@ -445,6 +446,11 @@ await p.fill("dialog.folha [name=resposta]", "Resposta colada do Claude");
 await p.click("dialog.folha [data-act=colar-salvar]");
 await pausa(400);
 ok(await p.isVisible(".diario >> text=Resposta colada do Claude"), "a resposta colada vira uma análise no Diário");
+await p.click("[data-act=analise-quem][data-v=familia]");
+const pedidoFam = decodeURIComponent((await p.getAttribute(".diario a[href^='https://claude.ai/new?q=']", "href")).split("q=")[1]);
+ok(/^Analise a semana passada da família inteira/.test(pedidoFam) && /pessoa="familia"/.test(pedidoFam) && await p.isVisible(".diario >> text=/Rafael: (adesão|sem plano)/"),
+  "Diário: dá para pedir a análise da família (o pedido diz onde gravar)");
+await shot("v3-72-diario-familia");
 // o que era da aba Saúde agora fica no Diário: peso, testes de reintrodução, sintomas anotados
 await p.click("[data-act=peso]");
 await p.fill("dialog.folha [name=kg]", "82,4");
@@ -482,7 +488,7 @@ await p.fill("[name=busca-plano]", "");
 await p.click(`.grade [data-act=plano-dia][data-d="${amanha}"]`);
 await pausa(300);
 ok((await p.evaluate(() => location.hash)) === "#hoje" && (await p.getAttribute(".days [aria-current=date]", "data-d")) === amanha, "tocar num dia da grade abre a Hoje nesse dia");
-await p.click(`.days [data-d="${hoje}"]`);
+await arrastar(120, 600, 330, 605); await pausa(400); // de volta a hoje (no domingo, hoje não está na faixa da semana de amanhã)
 await p.evaluate(() => { location.hash = "plano"; });
 await p.click("[data-act=fechar-mes]");
 await p.waitForSelector("dialog.folha a[href^='https://claude.ai/new?q=']");

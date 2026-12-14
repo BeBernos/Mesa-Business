@@ -9,7 +9,7 @@ import { extraDoCartao, aceiteBotoes } from "./ficha.js";
 import { urso, boneco, ceu } from "../desenhos.js";
 import { dosesDoDia, diaDoTratamento, lerSintoma, alertasRecentes, REFEICOES } from "../../js/tratamento.js";
 import { tratamentoAtivo, tratamentoDe, guardarTrat } from "./mais.js";
-import { analisesDe, semanaAFechar } from "./diario.js";
+import { analisesComFamilia, semanaAFechar } from "./diario.js";
 import { api } from "../../js/sync.js";
 import { diaDe, DIAS_SEMANA, DIAS_LONGOS, MESES, diaSemana, somaDias, difDias, fmtQtd, metaAgua, horaPeloPulse, testesDoDia, destaqueDe } from "../../js/plan.js";
 import { esc, icon, aneis, garrafa, macros, dias, refeicao, cartaoDaVez, linhaDoTempo, toast, topo, abrirFolha, fecharFolha, nota } from "../ui.js";
@@ -61,8 +61,8 @@ function alertaMedico() {
 
 /** Análise do Claude ainda não lida: cartão na Hoje até abrir. */
 function cartaoAnalise() {
-  const a = analisesDe(S.pessoa).find((x) => !x.lida);
-  return a ? aviso(`<div class="lado-a-lado"><span><b>${esc(a.titulo)}</b><br>O Claude deixou uma análise para você.</span><button class="btn cta" data-act="ler-analise" data-id="${esc(a.id)}">Ler</button></div>`) : "";
+  const a = analisesComFamilia(S.pessoa).find((x) => !x.lida);
+  return a ? aviso(`<div class="lado-a-lado"><span><b>${esc(a.titulo)}</b><br>O Claude deixou uma análise ${a.dono === "familia" ? "da família" : "para você"}.</span><button class="btn cta" data-act="ler-analise" data-dono="${esc(a.dono)}" data-id="${esc(a.id)}">Ler</button></div>`) : "";
 }
 
 /** A partir das 21:30: "Como foi o dia?"; domingo a partir das 20:00: "Como foi a semana?" (adultos). */

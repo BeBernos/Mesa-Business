@@ -76,11 +76,12 @@ export function periodosDeAnalise(hoje) {
 }
 
 /** Pedido já escrito para o Claude (com o conector da Mesa ligado no claude.ai). Sem `oque`, é a semana. */
-export function pedidoDeAnalise({ nome, de, ate, oque = "a semana", mes = false }) {
-  return `Analise ${oque} ${nome === "família" ? "da família" : `de ${nome}`} na Mesa (${de} a ${ate}). ` +
+export function pedidoDeAnalise({ nome, pessoa, de, ate, oque = "a semana", mes = false }) {
+  const familia = pessoa === "familia" || nome === "família";
+  return `Analise ${oque} ${familia ? "da família inteira (cada pessoa e o que é da casa toda, como compras e refeições juntos)" : `de ${nome}`} na Mesa (${de} a ${ate}). ` +
     `Use contexto_da_familia com de="${de}" e ate="${ate}" para ler os fechamentos do dia e da semana, adesão, água, sintomas, tratamento e doses. ` +
     `Diga em linguagem simples o que funcionou, o que não funcionou e o que mudar ${mes ? "no próximo mês" : "na próxima semana"}. ` +
-    "Depois grave a análise no app com gravar_analise (primeiro com so_validar=true, mostre o texto e só grave depois que eu confirmar).";
+    `Depois grave a análise no app com gravar_analise${pessoa ? ` e pessoa="${pessoa}"` : ""} (primeiro com so_validar=true, mostre o texto e só grave depois que eu confirmar).`;
 }
 
 /** Abre o Claude com o pedido escrito (a pessoa só envia). */

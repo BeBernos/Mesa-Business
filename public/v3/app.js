@@ -237,6 +237,7 @@ async function iniciar() {
   bloqueio.marcarUso();
   if (novo) { LS.set("app_versao_vista", VERSAO); ajustesV.abrirAjustes("celular"); return; }
   ajustesV.mostrarNovidades();
+  diarioV.avisarAnalise();
   parametros();
 }
 iniciar();

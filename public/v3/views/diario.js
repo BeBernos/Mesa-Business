@@ -1,12 +1,12 @@
 // Diário (spec §7.4–7.6): fechar o dia e a semana, os dias recentes, sintomas por semana (com o tratamento ao fundo),
 // as análises do Claude e o "Pedir análise" (link do claude.ai com o pedido escrito; sem conector, copiar e colar).
 import { S, rerender, hoje, resumoDia, pesoRecente, agoraMin } from "../../js/state.js";
-import { log, api } from "../../js/sync.js";
+import { log, api, LS } from "../../js/sync.js";
 import { md } from "../../js/ui.js";
 import { lerDia, notaSintomasDia, mediasPorSemana, piorouTresSemanas, segundaDe, semanaParaFechar, periodosDeAnalise, pedidoDeAnalise, linkClaude, HUMORES, FOMES } from "../../js/diario.js";
 import { SINTOMAS, lerSintoma, diaDoTratamento } from "../../js/tratamento.js";
 import { metaAgua, somaDias, diaSemana, DIAS_SEMANA } from "../../js/plan.js";
-import { esc, icon, fmt, litros, topo, abrirFolha, fecharFolha, toast } from "../ui.js";
+import { esc, icon, fmt, litros, topo, abrirFolha, fecharFolha, folhaAberta, toast } from "../ui.js";
 import { tratamentoDe, tratamentoAtivo } from "./mais.js";
 import { secoesSaude } from "./saude.js";
 
@@ -28,14 +28,41 @@ export function analisesDe(pid) {
   }
   return anls.get(pid) || [];
 }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { buscadoEm.clear(); rerender(); } });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { buscadoEm.clear(); rerender(); avisarAnalise(); } });
 
-function abrirAnalise(pid, id) {
-  const a = (anls.get(pid) || []).find((x) => x.id === id);
+/** A da família ("familia") fica lida por pessoa (`lidaPor`); a de uma pessoa, com `lida`. */
+const lidaPor = (a, dono, pid) => (dono === "familia" ? (a.lidaPor || []).includes(pid) : !!a.lida);
+/** As análises da pessoa e as da família, mais novas primeiro; `dono` diz onde estão guardadas e `lida` vale para quem está vendo. */
+export const analisesComFamilia = (pid) => [
+  ...analisesDe(pid).map((a) => ({ ...a, dono: pid })),
+  ...analisesDe("familia").map((a) => ({ ...a, dono: "familia", lida: lidaPor(a, "familia", pid) })),
+].sort((a, b) => b.data.localeCompare(a.data));
+
+function abrirAnalise(dono, id) {
+  const a = (anls.get(dono) || []).find((x) => x.id === id), pid = S.pessoa;
   if (!a) return;
-  abrirFolha(`<small class="muted">Análise do Claude · ${ddmm(a.data)}</small><h2 class="h2">${esc(a.titulo)}</h2><div class="md analise">${md(a.texto)}</div>
+  abrirFolha(`<small class="muted">Análise do Claude${dono === "familia" ? " da família" : ""} · ${ddmm(a.data)}</small><h2 class="h2">${esc(a.titulo)}</h2><div class="md analise">${md(a.texto)}</div>
     <div class="foot"><button class="btn cta" data-act="mais-fechar">Fechar</button></div>`, { aoFechar: rerender });
-  if (!a.lida) { a.lida = true; api(`/api/analises/${encodeURIComponent(pid)}/${encodeURIComponent(id)}/lida`, { method: "PUT" }).catch(() => {}); }
+  if (lidaPor(a, dono, pid)) return;
+  if (dono === "familia") a.lidaPor = [...(a.lidaPor || []), pid]; else a.lida = true;
+  api(`/api/analises/${encodeURIComponent(dono)}/${encodeURIComponent(id)}/lida${dono === "familia" ? `?por=${encodeURIComponent(pid)}` : ""}`, { method: "PUT" }).catch(() => {});
+}
+
+/** Análise nova vai até a pessoa: ao abrir o app, uma folha com o começo dela, uma vez por dia, até 3 dias ou até ler. */
+export async function avisarAnalise() {
+  const pid = S.pessoa;
+  if (!pid || S.plano?.pessoas.find((x) => x.id === pid)?.crianca) return;
+  try {
+    for (const dono of [pid, "familia"]) { const l = await api(`/api/analises/${encodeURIComponent(dono)}`); anls.set(dono, Array.isArray(l) ? l : []); buscadoEm.set(dono, Date.now()); }
+  } catch (e) { return; }
+  const a = analisesComFamilia(pid).find((x) => !x.lida);
+  if (!a || folhaAberta() || S.pessoa !== pid) return;
+  const chave = `mesa.analiseAvisada.${pid}.${a.id}`, v = LS.get(chave, { n: 0, dia: "" });
+  if (v.n >= 3 || v.dia === hoje()) return;
+  LS.set(chave, { n: v.n + 1, dia: hoje() });
+  abrirFolha(`<small class="muted">${icon("sparkles", "sm")} O Claude deixou uma análise${a.dono === "familia" ? " da família" : " para você"}</small><h2 class="h2">${esc(a.titulo)}</h2>
+    <div class="md analise">${md(a.texto.length > 420 ? a.texto.slice(0, 420) + "…" : a.texto)}</div>
+    <div class="foot"><button class="btn" data-act="mais-fechar">Depois</button><button class="btn cta" data-act="ler-analise" data-dono="${esc(a.dono)}" data-id="${esc(a.id)}">Ler tudo</button></div>`);
 }
 
 // ---------- dados dos dias ----------
@@ -58,6 +85,13 @@ let periodoEscolhido = null;
 function periodoAtual(pid) {
   const ps = periodosDeAnalise(hoje());
   return ps.find((x) => x.id === periodoEscolhido) || ps[semanaAFechar(pid).de < ps[0].de ? 1 : 0];
+}
+/** Quem entra na análise: a pessoa aberta (padrão), outra pessoa ou a família toda ("familia"). Vale até trocar de pessoa. */
+let quemEscolhido = { pid: null, id: null };
+const opcoesDeQuem = () => [...S.plano.pessoas.map((x) => ({ id: x.id, nome: x.nome })), { id: "familia", nome: "família" }];
+function quemAtual(pid) {
+  const os = opcoesDeQuem();
+  return (quemEscolhido.pid === pid && os.find((x) => x.id === quemEscolhido.id)) || os.find((x) => x.id === pid);
 }
 function diasDoPeriodo(de, ate, pid) {
   const out = [];
@@ -87,16 +121,20 @@ function textoResumo(s) {
     s.prot != null ? `${fmt(s.prot)} g de proteína/dia` : null, `água ${litros(s.agua)} L/dia`, s.peso ? `peso ${String(s.peso).replace(".", ",")} kg` : null,
     s.sintomas != null ? `sintomas ${String(s.sintomas).replace(".", ",")} de 15 (média dos dias fechados)` : `${s.anotados} sintoma(s) anotado(s)`].filter(Boolean).join(" · ");
 }
-function relatorio(pid) {
-  const p = pessoa(), per = periodoAtual(pid), s = resumoSemana(pid, per);
+function relatorioDe(pid, per) {
+  const p = S.plano.pessoas.find((x) => x.id === pid), s = resumoSemana(pid, per);
   const linhas = diasDoPeriodo(per.de, per.ate, pid).map((d) => {
     const f = d.fechamento;
     return `${ddmm(d.data)}: ${d.total ? `${d.feitas}/${d.total} refeições` : "sem plano"}, água ${litros(d.agua)} L` +
       (d.sintomas.length ? `, sintomas: ${d.sintomas.map((x) => x.rotulo).join("; ")}` : "") +
       (f ? `, fechamento: ${[f.humor && `humor ${f.humor}`, f.energia && `energia ${f.energia}/5`, f.bristol && `Bristol ${f.bristol}`, notaSintomasDia(f) && `sintomas ${notaSintomasDia(f)}/15`, f.texto].filter(Boolean).join(", ")}` : "");
   });
-  return `Mesa · ${per.oque} de ${p.nome} (${ddmm(s.de)} a ${ddmm(s.ate)})\n${textoResumo(s)}\n\n${linhas.join("\n")}\n\n` +
-    `Analise ${per.oque}: o que funcionou, o que não funcionou e o que mudar ${per.mes ? "no próximo mês" : "na próxima semana"}. Linguagem simples.`;
+  return `Mesa · ${per.oque} de ${p.nome} (${ddmm(s.de)} a ${ddmm(s.ate)})\n${textoResumo(s)}\n\n${linhas.join("\n")}`;
+}
+function relatorio(pid) {
+  const per = periodoAtual(pid), q = quemAtual(pid), familia = q.id === "familia";
+  return `${(familia ? S.plano.pessoas.map((x) => x.id) : [q.id]).map((id) => relatorioDe(id, per)).join("\n\n")}\n\n` +
+    `Analise ${per.oque}${familia ? " da família (cada pessoa e a casa toda)" : ""}: o que funcionou, o que não funcionou e o que mudar ${per.mes ? "no próximo mês" : "na próxima semana"}. Linguagem simples.`;
 }
 
 // ---------- tela ----------
@@ -115,19 +153,24 @@ export function render() {
   const p = pessoa(), pid = p.id;
   const kid = !!p.crianca;
   const piora = !kid && piorouTresSemanas(mediasPorSemana(ultimosDias(56, pid)), hoje());
-  const as = analisesDe(pid);
-  const per = periodoAtual(pid), s = resumoSemana(pid, per);
+  const as = analisesComFamilia(pid);
+  const per = periodoAtual(pid), q = quemAtual(pid);
+  const resumo = q.id === "familia"
+    ? S.plano.pessoas.map((x) => { const a = resumoSemana(x.id, per).adesao; return `${x.nome}: ${a != null ? `adesão ${a}%` : "sem plano"}`; }).join(" · ")
+    : textoResumo(resumoSemana(q.id, per));
   return `<div class="page diario">${topo("Diário", p.nome)}
     ${piora ? `<div class="glass card aviso-dia alerta medico"><b>Os sintomas pioraram 3 semanas seguidas.</b> Isso pede avaliação: procure um médico.</div><div class="gap"></div>` : ""}
     <div class="go"><button class="btn cta" data-act="fechar-dia">${icon("notebook-pen", "sm")}Fechar o dia</button>${kid ? "" : `<button class="btn" data-act="fechar-semana">Fechar a semana</button>`}</div>
     <div class="sec" style="margin-top:1.25rem"><span>Claude</span></div>
-    <div class="glass card"><div class="chips" role="group" aria-label="Período da análise">${periodosDeAnalise(hoje()).map((x) =>
+    <div class="glass card"><div class="chips" role="group" aria-label="Quem entra na análise">${opcoesDeQuem().map((x) =>
+      `<button class="chip ${x.id === q.id ? "on" : ""}" data-act="analise-quem" data-v="${x.id}" aria-pressed="${x.id === q.id}">${esc(x.id === "familia" ? "Família" : x.nome)}</button>`).join("")}</div>
+      <div class="chips" role="group" aria-label="Período da análise" style="margin-top:.5rem">${periodosDeAnalise(hoje()).map((x) =>
       `<button class="chip ${x.id === per.id ? "on" : ""}" data-act="analise-periodo" data-v="${x.id}" aria-pressed="${x.id === per.id}">${x.rotulo}</button>`).join("")}</div>
-      <p class="muted" style="margin:.625rem 0">${ddmm(per.de)} a ${ddmm(per.ate)} · ${esc(textoResumo(s))}</p>
-      <div class="go"><a class="btn cta" href="${esc(linkClaude(pedidoDeAnalise({ nome: p.nome, ...per })))}" target="_blank" rel="noopener">${icon("sparkles", "sm")}Pedir análise</a>
+      <p class="muted" style="margin:.625rem 0">${ddmm(per.de)} a ${ddmm(per.ate)} · ${esc(resumo)}</p>
+      <div class="go"><a class="btn cta" href="${esc(linkClaude(pedidoDeAnalise({ nome: q.nome, pessoa: q.id, ...per })))}" target="_blank" rel="noopener">${icon("sparkles", "sm")}Pedir análise</a>
         <button class="btn" data-act="copiar-relatorio">Copiar relatório</button><button class="btn txt" data-act="colar-analise">Colar resposta</button></div></div>
-    ${as.length ? `<div class="sec" style="margin-top:1.25rem"><span>Análises</span></div><div class="regras">${as.slice(0, 6).map((a) => `<button class="glass card analise-item" data-act="ler-analise" data-id="${esc(a.id)}">
-      <div class="lado-a-lado"><b>${esc(a.titulo)}</b><small class="muted">${ddmm(a.data)}${a.lida ? "" : " · nova"}</small></div><div class="md">${md(a.texto.length > 220 ? a.texto.slice(0, 220) + "…" : a.texto)}</div></button>`).join("")}</div>` : ""}
+    ${as.length ? `<div class="sec" style="margin-top:1.25rem"><span>Análises</span></div><div class="regras">${as.slice(0, 6).map((a) => `<button class="glass card analise-item" data-act="ler-analise" data-dono="${esc(a.dono)}" data-id="${esc(a.id)}">
+      <div class="lado-a-lado"><b>${esc(a.titulo)}</b><small class="muted">${a.dono === "familia" ? "família · " : ""}${ddmm(a.data)}${a.lida ? "" : " · nova"}</small></div><div class="md">${md(a.texto.length > 220 ? a.texto.slice(0, 220) + "…" : a.texto)}</div></button>`).join("")}</div>` : ""}
     ${kid ? "" : `<div class="sec" style="margin-top:1.25rem"><span>Sintomas por semana</span><span>0 = nada</span></div>${grafico(pid)}`}
     ${secoesSaude(p)}
     <div class="sec" style="margin-top:1.25rem"><span>Dias</span></div>
@@ -196,7 +239,7 @@ export const acts = {
     const pid = S.pessoa, s = resumoSemana(pid);
     log.set("week", s.ate, pid, "", JSON.stringify({ texto: t.slice(0, 280), resumo: textoResumo(s) })); // no domingo que termina a semana
     pintar(`<h2 class="h2">Semana fechada ✓</h2><p class="muted">Quer a análise do Claude? Ele lê a semana pelo conector e grava a resposta aqui no Diário.</p>
-      <div class="go" style="margin-top:.75rem"><a class="btn cta" href="${esc(linkClaude(pedidoDeAnalise({ nome: pessoa().nome, de: s.de, ate: s.ate })))}" target="_blank" rel="noopener">${icon("sparkles", "sm")}Pedir análise</a>
+      <div class="go" style="margin-top:.75rem"><a class="btn cta" href="${esc(linkClaude(pedidoDeAnalise({ nome: pessoa().nome, pessoa: pid, de: s.de, ate: s.ate })))}" target="_blank" rel="noopener">${icon("sparkles", "sm")}Pedir análise</a>
       <button class="btn" data-act="copiar-relatorio">Copiar relatório</button></div>
       <div class="foot"><button class="btn" data-act="mais-fechar">Agora não</button></div>`);
   },
@@ -211,13 +254,15 @@ export const acts = {
     const texto = document.querySelector("dialog.folha [name=resposta]")?.value.trim();
     if (!texto) return toast("Cole a resposta primeiro");
     try {
-      const a = await api(`/api/analises/${encodeURIComponent(S.pessoa)}`, { method: "POST", body: JSON.stringify({ titulo: `Análise de ${ddmm(hoje())}`, texto }) });
-      anls.set(S.pessoa, [a, ...(anls.get(S.pessoa) || [])]);
+      const dono = quemAtual(S.pessoa).id;
+      const a = await api(`/api/analises/${encodeURIComponent(dono)}`, { method: "POST", body: JSON.stringify({ titulo: `Análise de ${ddmm(hoje())}`, texto, por: S.pessoa }) });
+      anls.set(dono, [a, ...(anls.get(dono) || [])]);
       fecharFolha();
       toast("Guardado no Diário");
     } catch (e) { toast("Não consegui guardar (sem internet?)"); }
   },
-  "ler-analise": (b) => abrirAnalise(S.pessoa, b.dataset.id),
+  "ler-analise": (b) => abrirAnalise(b.dataset.dono || S.pessoa, b.dataset.id),
   "analise-periodo": (b) => { periodoEscolhido = b.dataset.v; rerender(); },
+  "analise-quem": (b) => { quemEscolhido = { pid: S.pessoa, id: b.dataset.v }; rerender(); },
   "ir-dia": (b) => { if (S.plano.dias.some((x) => x.data === b.dataset.d)) { S.data = b.dataset.d; location.hash = "hoje"; } },
 };

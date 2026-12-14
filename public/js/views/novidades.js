@@ -3,6 +3,14 @@
 
 export const NOVIDADES = [
   {
+    versao: "3.0.11", data: "2026-12-14", titulo: "Análise da família e análise que chega até você",
+    itens: [
+      "**Diário → Claude:** além do período, agora dá para escolher **quem** o Claude analisa: Rafael, Marina, Theo ou a **família** toda. O resumo, o “Pedir análise” e o “Copiar relatório” acompanham a escolha.",
+      "**A análise da família** aparece no Diário e na Hoje de todos, marcada como “família”. Quando um lê, ela continua nova para os outros.",
+      "**Análise nova chega sozinha:** ao abrir o app, uma janela mostra o começo da análise que você ainda não leu, com **Ler tudo**. Ela aparece uma vez por dia, por até 3 dias, ou até você ler.",
+    ],
+  },
+  {
     versao: "3.0.10", data: "2026-12-11", titulo: "Marcar para ver a próxima",
     itens: [
       "**No celular da Marina:** a próxima refeição dela e do Theo só aparece depois que a anterior, dela e do Theo, estiver marcada. Um cartão mostra o que falta, com **Comi** e **Pulei** ali mesmo. Se ontem ficou algo sem marcar, ele aparece primeiro.",
