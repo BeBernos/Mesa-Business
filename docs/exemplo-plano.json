@@ -31,17 +31,17 @@
   "modelos": {
     "shake-banana": {
       "nome": "Café da manhã", "titulo": "Shake de banana com aveia",
-      "kcal": 531, "proteina": 43,
+      "kcal": 531, "proteina": 43, "carbo": 56, "gordura": 13,
       "itens": [["Whey Protein", 30, "g"], ["Leite zero lactose desnatado", 250, "ml"], ["Banana", 100, "g"], ["Aveia", 30, "g"], ["Pasta de amendoim", 20, "g"]]
     },
     "shake-morango": {
       "nome": "Café da manhã", "titulo": "Shake de morango",
-      "kcal": 505, "proteina": 44,
+      "kcal": 505, "proteina": 44, "carbo": 47, "gordura": 13,
       "itens": [["Whey Protein", 30, "g"], ["Leite zero lactose desnatado", 250, "ml"], ["Morango", 150, "g"], ["Aveia", 35, "g"], ["Pasta de amendoim", 20, "g"]]
     },
     "lanche-kiwi": {
       "nome": "Lanche da tarde", "titulo": "Iogurte com kiwi",
-      "kcal": 396, "proteina": 28,
+      "kcal": 396, "proteina": 28, "carbo": 36, "gordura": 22,
       "itens": [["Iogurte caseiro", 200, "g"], ["Kiwi", 150, "g"], ["Castanhas", 25, "g"], ["Whey Protein", 20, "g"]]
     }
   },
@@ -55,23 +55,23 @@
       "refeicoes": {
         "rafael": [
           { "hora": "07:00", "modelo": "shake-banana", "alternativas": ["shake-morango"] },
-          { "hora": "13:00", "nome": "Almoço", "titulo": "Peito de frango grelhado", "familia": true, "kcal": 704, "proteina": 54,
+          { "hora": "13:00", "nome": "Almoço", "titulo": "Peito de frango grelhado", "familia": true, "kcal": 704, "proteina": 54, "carbo": 77, "gordura": 17,
             "itens": [["Peito de frango", 100, "g"], { "nome": "Arroz", "qtd": 80, "unid": "g", "kcal": 288, "proteina": 6 }, ["Feijão", 20, "g"], ["Salada (folhas)", 80, "g"], ["Azeite", 15, "ml"]],
             "nota": "Inclui o shake pós-treino" },
           { "hora": "17:00", "modelo": "lanche-kiwi" },
-          { "hora": "20:30", "nome": "Jantar", "titulo": "Patinho refogado", "familia": true, "kcal": 530, "proteina": 25,
+          { "hora": "20:30", "nome": "Jantar", "titulo": "Patinho refogado", "familia": true, "kcal": 530, "proteina": 25, "carbo": 61, "gordura": 20,
             "itens": [["Patinho", 90, "g"], ["Arroz", 70, "g"], ["Cenoura", 80, "g"], ["Azeite", 15, "ml"]] }
         ],
         "marina": [
-          { "hora": "07:30", "nome": "Café da manhã", "titulo": "Toddy com tapioca", "kcal": 429, "proteina": 30,
+          { "hora": "07:30", "nome": "Café da manhã", "titulo": "Toddy com tapioca", "kcal": 429, "proteina": 30, "carbo": 32, "gordura": 4,
             "itens": [["Leite desnatado", 250, "ml"], ["Toddy", 20, "g"], ["Tapioca (goma)", 45, "g"], ["Requeijão light", 35, "g"]] },
-          { "hora": "12:30", "nome": "Almoço", "titulo": "Peito de frango grelhado", "familia": true, "kcal": 462, "proteina": 27,
+          { "hora": "12:30", "nome": "Almoço", "titulo": "Peito de frango grelhado", "familia": true, "kcal": 462, "proteina": 27, "carbo": 62, "gordura": 10,
             "itens": [["Peito de frango", 80, "g"], ["Arroz", 60, "g"], ["Feijão", 20, "g"], ["Salada (folhas)", 100, "g"], ["Azeite", 8, "ml"]] },
-          { "hora": "20:00", "nome": "Jantar", "titulo": "Patinho refogado", "familia": true, "kcal": 368, "proteina": 20,
+          { "hora": "20:00", "nome": "Jantar", "titulo": "Patinho refogado", "familia": true, "kcal": 368, "proteina": 20, "carbo": 47, "gordura": 11,
             "itens": [["Patinho", 70, "g"], ["Arroz", 50, "g"], ["Cenoura", 100, "g"], ["Azeite", 7, "ml"]] }
         ],
         "theo": [
-          { "hora": "12:00", "nome": "Almoço", "titulo": "Peito de frango grelhado", "familia": true, "kcal": 278, "proteina": 16,
+          { "hora": "12:00", "nome": "Almoço", "titulo": "Peito de frango grelhado", "familia": true, "kcal": 278, "proteina": 16, "carbo": 36, "gordura": 6,
             "itens": [["Peito de frango", 50, "g"], ["Arroz", 30, "g"], ["Feijão", 15, "g"], ["Cenoura", 50, "g"], ["Azeite", 5, "ml"]] }
         ]
       }
@@ -84,9 +84,9 @@
       "refeicoes": {
         "rafael": [
           { "hora": "07:00", "modelo": "shake-banana" },
-          { "hora": "12:30", "nome": "Almoço", "titulo": "Marmita de carne moída", "kcal": 690, "proteina": 50,
+          { "hora": "12:30", "nome": "Almoço", "titulo": "Marmita de carne moída", "kcal": 690, "proteina": 50, "carbo": 71, "gordura": 18,
             "itens": [["Patinho moído", 100, "g"], ["Arroz", 75, "g"], ["Feijão", 20, "g"], ["Abobrinha", 80, "g"], ["Azeite", 12, "ml"]] },
-          { "hora": "20:30", "nome": "Jantar", "titulo": "Frango grelhado com alho", "familia": true, "kcal": 520, "proteina": 30,
+          { "hora": "20:30", "nome": "Jantar", "titulo": "Frango grelhado com alho", "familia": true, "kcal": 520, "proteina": 30, "carbo": 51, "gordura": 13,
             "itens": [["Peito de frango", 90, "g"], ["Arroz", 65, "g"], ["Abobrinha", 80, "g"], ["Azeite", 12, "ml"], ["Alho fresco (teste)", 2, "g"]] }
         ]
       }

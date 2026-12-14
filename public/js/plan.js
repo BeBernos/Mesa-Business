@@ -308,6 +308,13 @@ export function normalizarPlano(entrada) {
     if (alvo && tot && Math.abs(tot - alvo) / alvo > 0.1) fora.push(`${p.nome} ${ddmm(d.data)}: ${tot} de ${alvo} kcal`);
   }
   if (fora.length) avisos.push(`Dias com soma de kcal mais de 10% longe da meta — ${fora.slice(0, 4).join("; ")}${fora.length > 4 ? ` (+${fora.length - 4})` : ""}`);
+  // sem carbo/gordura a Mesa estima pelos ingredientes, mas o PROMPT-DIETA pede os números: avisa antes de publicar
+  const semMacro = [];
+  for (const d of lista(j.dias)) for (const [pid, arr] of Object.entries(d?.refeicoes || {})) for (const m of lista(arr)) {
+    const r = { ...(m?.modelo ? j.modelos?.[m.modelo] : null), ...m };
+    if (r.carbo == null || r.gordura == null) semMacro.push(`${pid} ${String(d.data || "").slice(8, 10)}/${String(d.data || "").slice(5, 7)} ${r.nome || r.modelo || ""}`.trim());
+  }
+  if (semMacro.length) avisos.push(`${semMacro.length} refeição(ões) sem carbo ou gordura — a Mesa vai estimar pelos ingredientes; preencha os números (${semMacro.slice(0, 4).join("; ")}${semMacro.length > 4 ? ` +${semMacro.length - 4}` : ""})`);
 
   return { plano: erros.length ? null : plano, erros: erros.slice(0, 40), avisos, rascunho: plano };
 }
@@ -491,14 +498,15 @@ export function estimarItens(m) {
   return out;
 }
 
-/** Quanto foi comido da refeição: tira os itens de `fora` (nomes) e soma "outra coisa" (kcal aproximada). */
-export function consumido(m, fora = [], outraKcal = 0, outraProt = 0) {
+/** Quanto foi comido da refeição: tira os itens de `fora` (nomes) e soma "outra coisa" (kcal, proteína, carbo e gordura aproximados). */
+export function consumido(m, fora = [], outraKcal = 0, outraProt = 0, outraCarb = 0, outraGord = 0) {
   if (!fora.length && !outraKcal && !outraProt) return { kcal: m.kcal, proteina: m.proteina, carbo: m.carbo, gordura: m.gordura };
   const est = estimarItens(m);
   let kcal = 0, proteina = 0;
   m.itens.forEach((it, k) => { if (!fora.includes(it.nome)) { kcal += est[k].kcal; proteina += est[k].proteina; } });
   const parte = m.kcal ? kcal / m.kcal : 0; // carbo e gordura acompanham a fração de kcal
-  return { kcal: kcal + (Number(outraKcal) || 0), proteina: proteina + (Number(outraProt) || 0), carbo: m.carbo == null ? null : m.carbo * parte, gordura: m.gordura == null ? null : m.gordura * parte };
+  const mais = (base, x) => (base == null && !Number(x) ? null : (base || 0) * parte + (Number(x) || 0));
+  return { kcal: kcal + (Number(outraKcal) || 0), proteina: proteina + (Number(outraProt) || 0), carbo: mais(m.carbo, outraCarb), gordura: mais(m.gordura, outraGord) };
 }
 
 export function totais(refeicoes) {

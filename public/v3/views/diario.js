@@ -48,19 +48,20 @@ function abrirAnalise(dono, id) {
   api(`/api/analises/${encodeURIComponent(dono)}/${encodeURIComponent(id)}/lida${dono === "familia" ? `?por=${encodeURIComponent(pid)}` : ""}`, { method: "PUT" }).catch(() => {});
 }
 
-/** Análise nova vai até a pessoa: ao abrir o app, uma folha com o começo dela, uma vez por dia, até 3 dias ou até ler. */
+/** Análise nova vai até a pessoa: ao abrir o app, uma folha com o começo dela, uma vez por dia, até 3 dias ou até ler.
+ *  Só a individual (pedido do Rafael): a da família fica no Diário e no cartão da Hoje. */
 export async function avisarAnalise() {
   const pid = S.pessoa;
   if (!pid || S.plano?.pessoas.find((x) => x.id === pid)?.crianca) return;
   try {
-    for (const dono of [pid, "familia"]) { const l = await api(`/api/analises/${encodeURIComponent(dono)}`); anls.set(dono, Array.isArray(l) ? l : []); buscadoEm.set(dono, Date.now()); }
+    const l = await api(`/api/analises/${encodeURIComponent(pid)}`); anls.set(pid, Array.isArray(l) ? l : []); buscadoEm.set(pid, Date.now());
   } catch (e) { return; }
-  const a = analisesComFamilia(pid).find((x) => !x.lida);
+  const a = (anls.get(pid) || []).map((x) => ({ ...x, dono: pid })).find((x) => !x.lida);
   if (!a || folhaAberta() || S.pessoa !== pid) return;
   const chave = `mesa.analiseAvisada.${pid}.${a.id}`, v = LS.get(chave, { n: 0, dia: "" });
   if (v.n >= 3 || v.dia === hoje()) return;
   LS.set(chave, { n: v.n + 1, dia: hoje() });
-  abrirFolha(`<small class="muted">${icon("sparkles", "sm")} O Claude deixou uma análise${a.dono === "familia" ? " da família" : " para você"}</small><h2 class="h2">${esc(a.titulo)}</h2>
+  abrirFolha(`<small class="muted">${icon("sparkles", "sm")} O Claude deixou uma análise para você</small><h2 class="h2">${esc(a.titulo)}</h2>
     <div class="md analise">${md(a.texto.length > 420 ? a.texto.slice(0, 420) + "…" : a.texto)}</div>
     <div class="foot"><button class="btn" data-act="mais-fechar">Depois</button><button class="btn cta" data-act="ler-analise" data-dono="${esc(a.dono)}" data-id="${esc(a.id)}">Ler tudo</button></div>`);
 }
