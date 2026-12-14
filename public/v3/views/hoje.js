@@ -1,6 +1,6 @@
 // Hoje: um dia = uma linha do tempo. Anéis, garrafa, macros, avisos do dia, refeições (tocar no corpo abre a ficha,
 // tocar no círculo marca, segurar abre as ações), preparo e regras. Grava pelas regras de js/acoes.js.
-import { S, hoje, agoraMin, minDe, resumoDia, comeu, pesoRecente, rerender, futuro, AVISO_FUTURO } from "../../js/state.js";
+import { S, hoje, agoraMin, minDe, resumoDia, comeu, pulou, pesoRecente, rerender, futuro, AVISO_FUTURO } from "../../js/state.js";
 import { log, LS } from "../../js/sync.js";
 import { md } from "../../js/ui.js";
 import { foto, restaurar, alternarComi, alternarPulei, somarAgua } from "../../js/acoes.js";
@@ -163,7 +163,7 @@ export function render() {
   const agora = agoraMin();
   // o horário que a tela mostra (o treino do Pulse pode adiantar ou atrasar o pré/pós-treino) também decide o "agora"
   const horas = refs.map((m) => (!r.naoTreinou && r.pulse?.treino && horaPeloPulse(m, r.pulse.hora)) || m.hora);
-  const vez = ehHoje ? refs.find((m, i) => !comeu(S.data, S.pessoa, m.id) && minDe(horas[i]) >= agora - 45) : null;
+  const vez = ehHoje ? refs.find((m, i) => !comeu(S.data, S.pessoa, m.id) && !pulou(S.data, S.pessoa, m.id) && minDe(horas[i]) >= agora - 45) : null;
   const feitas = r.refeicoes.filter((m) => comeu(S.data, S.pessoa, m.id)).length;
   const itens = refs.map((m, i) => {
     const v = { id: m.id, hora: horas[i], nome: m.nome, kcal: m.kcal, desc: m.titulo || m.itens.map((it) => it.nome.toLowerCase()).join(", "), extra: extraDoCartao(m),
