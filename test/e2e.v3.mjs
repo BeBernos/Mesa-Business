@@ -404,7 +404,8 @@ await p.click("dialog.folha [data-act=dia-salvar]");
 await pausa(400);
 ok((await regsDe("day")).some((r) => r.day === ontem && JSON.parse(r.v).humor === "mal"), "dá para fechar o dia anterior pelo Diário");
 await p.click("[data-act=fechar-semana]");
-await p.waitForSelector("dialog.folha >> text=adesão");
+// na segunda de manhã fecha a semana passada, que pode não ter plano (sem "adesão" no resumo)
+await p.waitForSelector("dialog.folha >> text=Como foi a semana?");
 await p.fill("dialog.folha [name=semana]", "Semana boa, menos gases");
 await p.click("dialog.folha [data-act=semana-salvar]");
 await p.waitForSelector("dialog.folha a[href^='https://claude.ai/new?q=']");

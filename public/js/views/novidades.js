@@ -3,6 +3,13 @@
 
 export const NOVIDADES = [
   {
+    versao: "3.0.14", data: "2026-12-14", titulo: "Mais marcas na lista de comidas",
+    itens: [
+      "**Comi outra coisa / Comi também:** a lista ganhou cerca de 75 itens de marca: **Bauducco** (wafer, cookies, recheadinho, torradas, panetone, chocottone, bolinho e outros), **Seven Boys** (pão de forma, integral, 12 grãos, bisnaguinha, pão de leite, bolo e panetone) e as parecidas: **Pullman**, **Wickbold**, **Plus Vita**, **Ana Maria**, **Visconti**, **Village**, **Piraquê**, **Marilan**, **Mabel**, **Vitarella**, Passatempo, Negresco, Trakinas, Tostines, Calipso e Club Social. Também entraram castanhas e sementes (chia, linhaça, girassol). Cada item já vem com calorias, proteína, carbo e gordura.",
+      "**Refeição pulada** não fica mais como “Agora” no topo da Hoje: o destaque passa para a próxima.",
+    ],
+  },
+  {
     versao: "3.0.13", data: "2026-12-14", titulo: "Carbo e gordura no que você anota",
     itens: [
       "**Comi outra coisa / Comi também:** agora cada comida da lista traz **carbo e gordura**, não só calorias e proteína. Um Big Mac, por exemplo, soma 40 g de carbo e 27 g de gordura nos anéis. O que você anotou antes ganha os dois sozinho, pelo texto.",

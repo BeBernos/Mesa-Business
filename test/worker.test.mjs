@@ -1100,8 +1100,11 @@ test("estimarTexto: kcal pelo texto livre (exemplos reais de 'comi outra coisa' 
   assert.deepEqual(e("Bife a parmegiana com arroz").reconhecidos, ["Bife à parmegiana", "Arroz branco"]);
   assert.equal(e("2x coxinha").kcal, 720);
   assert.equal(e("um negócio estranho"), null);
+  // marcas que o Rafael pediu (Bauducco, Seven Boys) e sementes
+  assert.deepEqual(e("2 bisnaguinha seven boys, wafer bauducco e 1 colher de chia").reconhecidos, ["Bisnaguinha Seven Boys", "Wafer Bauducco", "Chia"]);
+  assert.deepEqual(e("panetone").reconhecidos, ["Panetone"], "sem marca continua o genérico");
   // a tabela não repete nome e todo item tem os 7 campos
   const nomes = t.map((x) => x.nome.toLowerCase());
-  assert.equal(new Set(nomes).size, nomes.length - 2, "só o açaí com granola e o Bis aparecem em dois tamanhos");
+  assert.equal(new Set(nomes).size, nomes.length - 3, "o açaí com granola, o Bis e o Wafer Bauducco aparecem em dois tamanhos");
   assert.ok(t.length >= 300 && t.every((x) => x.porcao && x.grupo && [x.kcal, x.proteina, x.carbo, x.gordura].every(Number.isFinite)));
 });
