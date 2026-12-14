@@ -3,6 +3,19 @@
 
 export const NOVIDADES = [
   {
+    versao: "3.0.13", data: "2026-12-14", titulo: "Carbo e gordura no que você anota",
+    itens: [
+      "**Comi outra coisa / Comi também:** agora cada comida da lista traz **carbo e gordura**, não só calorias e proteína. Um Big Mac, por exemplo, soma 40 g de carbo e 27 g de gordura nos anéis. O que você anotou antes ganha os dois sozinho, pelo texto.",
+      "**Mais doces na lista:** Baton, Trento, Bis, Prestígio, Talento, Kinder, Snickers, Twix, M&M's, bombons, trufas, sorvetes, cheesecake, bolo de pote e outros (quase 40 itens novos).",
+      "**Análise do Claude chega no celular:** quando o Claude grava uma análise sua, vem um aviso no celular. É só tocar para ler.",
+      "**Plano novo sem carbo e gordura** agora vem com um aviso antes de publicar, para o Claude completar os números.",
+    ],
+  },
+  {
+    versao: "3.0.12", data: "2026-12-13", titulo: "Janela só com a sua análise",
+    itens: ["**Ao abrir o app,** a janela da análise nova mostra só a análise que é sua. A da família continua no Diário e no cartão da Hoje."],
+  },
+  {
     versao: "3.0.11", data: "2026-12-14", titulo: "Análise da família e análise que chega até você",
     itens: [
       "**Diário → Claude:** além do período, agora dá para escolher **quem** o Claude analisa: Rafael, Marina, Theo ou a **família** toda. O resumo, o “Pedir análise” e o “Copiar relatório” acompanham a escolha.",

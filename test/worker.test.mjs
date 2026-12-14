@@ -296,8 +296,14 @@ test("limpeza única: registros antigos em 'rafa' passam para 'rafael' (treino) 
 test("exemplo da documentação é um plano válido", async () => {
   const { normalizarPlano, listaDeCompras } = await import("../public/js/plan.js");
   const fs = await import("node:fs");
-  const { plano, erros } = normalizarPlano(fs.readFileSync(new URL("../docs/exemplo-plano.json", import.meta.url), "utf8"));
+  const { plano, erros, avisos } = normalizarPlano(fs.readFileSync(new URL("../docs/exemplo-plano.json", import.meta.url), "utf8"));
   assert.deepEqual(erros, []);
+  assert.ok(!avisos.some((a) => /sem carbo/.test(a)), "o exemplo que o Claude copia traz carbo e gordura em tudo");
+  const semMacro = JSON.parse(fs.readFileSync(new URL("../docs/exemplo-plano.json", import.meta.url), "utf8"));
+  delete semMacro.modelos["shake-banana"].gordura;
+  delete semMacro.dias[0].refeicoes.marina[1].carbo;
+  assert.match(normalizarPlano(semMacro).avisos.find((a) => /sem carbo/.test(a)) || "", /^3 refeição\(ões\) sem carbo ou gordura.*rafael 26\/10 Café da manhã; marina 26\/10 Almoço; rafael 27\/10/,
+    "plano sem macro: aviso antes de publicar, apontando onde (o modelo conta onde é usado)");
   assert.equal(plano.dias[0].refeicoes.rafael[0].titulo, "Shake de banana com aveia", "modelo foi aplicado");
   const cafe = plano.dias[0].refeicoes.rafael[0];
   assert.equal(cafe.alternativas[0].titulo, "Shake de morango", "alternativa vem do modelo");
@@ -814,6 +820,10 @@ test("outra coisa: a proteína estimada entra no consumido", async () => {
   assert.equal(c.kcal, 500);
   assert.equal(c.proteina, 25);
   assert.equal(consumido(m, ["Arroz", "Frango"], 500).proteina, 0, "sem proteína informada, conta 0 como antes");
+  // carbo e gordura do que foi anotado à mão entram nos anéis (antes a refeição trocada zerava os dois)
+  const comMacro = { ...m, carbo: 60, gordura: 10 };
+  assert.deepEqual([consumido(comMacro, ["Arroz", "Frango"], 504, 25, 40, 27).carbo, consumido(comMacro, ["Arroz", "Frango"], 504, 25, 40, 27).gordura], [40, 27]);
+  assert.equal(consumido(m, ["Arroz", "Frango"], 500).carbo, null, "sem carbo no plano nem na anotação: continua sem número");
 });
 
 test("tratamento: validação, dia X de N, doses do dia e sintomas (novo e antigo)", async () => {
@@ -966,16 +976,34 @@ test("diário no servidor: fechamentos no contexto, gravar_analise (validar ante
   const velho = (await tool("contexto_da_familia", { de: antes, ate: antes })).dado;
   assert.deepEqual(velho.periodoAnalisado, { de: antes, ate: antes });
   assert.deepEqual(velho.fechamentosDoDia.map((f) => f.dia), [antes], "o dia de hoje fica fora do período");
-  assert.deepEqual(velho.adesao.rafael, { refeicoesPlanejadas: 1, marcadasComoFeitas: 1, percentual: 100 }, "adesão pelo plano antigo");
+  assert.deepEqual(velho.adesao.rafael, { refeicoesPlanejadas: 1, marcadasComoFeitas: 1, percentual: 100, diasDoPlano: 1, diasComRegistro: 1,
+    planejadasNosDiasComRegistro: 1, feitasNosDiasComRegistro: 1, percentualNosDiasComRegistro: 100, marcadasDepoisDoDia: 1, marcadasEmLote: 0 },
+    "adesão pelo plano antigo; marcada 40 dias depois conta como de memória");
   assert.equal(velho.adesao.marina.percentual, 0);
+  assert.equal(velho.adesao.marina.diasComRegistro, 0, "a Marina não anotou nada: dia sem registro, não dieta furada");
+  assert.equal(velho.adesao.marina.percentualNosDiasComRegistro, null);
+  assert.match(velho.comoLerAdesao, /percentualNosDiasComRegistro/);
+  // 3 marcações em 2 minutos = lote (o "comi o resto" das 21h30 ou a trava)
+  await call("POST", "/api/log", { ops: ["0730-cafe", "1000-lanche", "1600-lanche"].map((k) => ({ kind: "eaten", day: hoje, person: "marina", k, v: "1" })) });
+  assert.equal((await tool("contexto_da_familia", { de: hoje, ate: hoje })).dado.adesao.marina.marcadasEmLote, 3);
   assert.equal((await tool("contexto_da_familia", { de: hoje, ate: antes })).erro, true, "de depois de ate é recusado");
   const a = { pessoa: "rafael", titulo: "Semana de 16/11", texto: "Água melhorou; gases caíram nos dias sem feijão." };
   const v = await tool("gravar_analise", { ...a, so_validar: true });
   assert.equal(v.erro, false);
   assert.deepEqual((await call("GET", "/api/analises/rafael")).body, [], "validar não grava");
   assert.equal((await tool("gravar_analise", { ...a, pessoa: "zeca", so_validar: false })).erro, true, "pessoa fora do plano é recusada");
+  // análise individual gravada: aviso no celular de quem abre nela (a da família não avisa)
+  const foneL = fakePhone("marina");
+  await call("PUT", "/api/devices/ap-marina", { name: "l", persons: ["marina"], viewPerson: "marina", sub: foneL.sub, meals: false, proativo: false });
+  const push = interceptPush();
+  const gL = (await tool("gravar_analise", { ...a, pessoa: "marina", so_validar: false })).dado;
+  await new Promise((r) => setTimeout(r, 50));
+  push.restore();
+  assert.deepEqual([gL.celularesAvisados, push.sent.length], [1, 1]);
+  assert.match(foneL.decrypt(push.sent[0].body).title, /análise/);
   // a da família: uma só, lida por pessoa (quem leu não recebe de novo; os outros ainda sim)
-  assert.equal((await tool("gravar_analise", { ...a, pessoa: "familia", titulo: "Família · semana", so_validar: false })).erro, false);
+  const gF = await tool("gravar_analise", { ...a, pessoa: "familia", titulo: "Família · semana", so_validar: false });
+  assert.deepEqual([gF.erro, gF.dado.celularesAvisados], [false, 0], "a da família não manda aviso");
   const fam = (await call("GET", "/api/analises/familia")).body;
   assert.deepEqual(fam.map((x) => [x.titulo, x.lida, x.lidaPor]), [["Família · semana", false, []]]);
   assert.equal((await call("PUT", `/api/analises/familia/${fam[0].id}/lida?por=rafael`)).status, 200);
@@ -1057,8 +1085,13 @@ test("estimarTexto: kcal pelo texto livre (exemplos reais de 'comi outra coisa' 
   const fs = await import("node:fs");
   const { estimarTexto } = await import("../public/js/comida.js");
   const t = JSON.parse(fs.readFileSync(new URL("../public/v3/data/alimentos.json", import.meta.url), "utf8")).itens
-    .map(([nome, porcao, kcal, proteina, grupo]) => ({ nome, porcao, kcal, proteina, grupo }));
+    .map(([nome, porcao, kcal, proteina, carbo, gordura, grupo]) => ({ nome, porcao, kcal, proteina, carbo, gordura, grupo }));
   const e = (x) => estimarTexto(x, t);
+  // carbo e gordura também (pedido do Rafael: os macros de um Big Mac, não só as kcal), e os doces novos
+  assert.deepEqual((({ kcal, proteina, carbo, gordura }) => ({ kcal, proteina, carbo, gordura }))(e("big mac")), { kcal: 504, proteina: 25, carbo: 40, gordura: 27 });
+  assert.deepEqual(e("2 baton e 1 trento").reconhecidos, ["Baton", "Trento"]);
+  assert.equal(e("2 baton e 1 trento").gordura, 2 * 5 + 9);
+  assert.ok(t.every((x) => x.carbo >= 0 && x.gordura >= 0 && 4 * x.proteina + 4 * x.carbo + 9 * x.gordura <= x.kcal * 1.15 + 3), "macros batem com as kcal");
   assert.deepEqual(e("3 pedaços de pizza hut peperoni").reconhecidos, ["Pizza pepperoni Pizza Hut (pan)"]);
   assert.equal(e("3 pedaços de pizza hut peperoni").kcal, 900, "3 fatias");
   const cafe = e("2 pães 50g com manteiga e requeijão, 250ml de leite desnatado, 40g de toddy e 25g de whey baunilha");
@@ -1067,8 +1100,8 @@ test("estimarTexto: kcal pelo texto livre (exemplos reais de 'comi outra coisa' 
   assert.deepEqual(e("Bife a parmegiana com arroz").reconhecidos, ["Bife à parmegiana", "Arroz branco"]);
   assert.equal(e("2x coxinha").kcal, 720);
   assert.equal(e("um negócio estranho"), null);
-  // a tabela não repete nome e todo item tem os 5 campos
+  // a tabela não repete nome e todo item tem os 7 campos
   const nomes = t.map((x) => x.nome.toLowerCase());
-  assert.equal(new Set(nomes).size, nomes.length - 1, "só o açaí com granola aparece em dois tamanhos");
-  assert.ok(t.length >= 250 && t.every((x) => x.porcao && Number.isFinite(x.kcal) && Number.isFinite(x.proteina)));
+  assert.equal(new Set(nomes).size, nomes.length - 2, "só o açaí com granola e o Bis aparecem em dois tamanhos");
+  assert.ok(t.length >= 300 && t.every((x) => x.porcao && x.grupo && [x.kcal, x.proteina, x.carbo, x.gordura].every(Number.isFinite)));
 });

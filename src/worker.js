@@ -276,6 +276,7 @@ export function planoEmPartes(bruto, { de, ate, sem_dias } = {}) {
   return { dias: parte, datas };
 }
 
+const REGISTRO_DO_DIA = new Set(["eaten", "skip", "partial", "swap", "water", "day", "symptom", "aceite", "dose", "sideeffect", "checkin", "feedback"]);
 const ehData = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
 
 /** Período pedido: de/ate (semana passada, mês…) ou os últimos `dias`. Futuro vira hoje; no máximo 1 ano para trás. */
@@ -292,7 +293,7 @@ async function contextoFamilia(env, a = {}) {
   const { desde, fim } = periodoDoContexto(hoje, a);
   const { info, plano, historico } = await planoVigente(env, hoje);
   const { results } = await (await db(env))
-    .prepare(`SELECT kind, day, person, k, v FROM log WHERE deleted = 0 AND day >= ? AND kind IN ('weight','feedback','symptom','test','eaten','skip','swap','trained','partial','checkin','water','aceite','pulse','dose','sideeffect','day','week') ORDER BY day`)
+    .prepare(`SELECT kind, day, person, k, v, updated FROM log WHERE deleted = 0 AND day >= ? AND kind IN ('weight','feedback','symptom','test','eaten','skip','swap','trained','partial','checkin','water','aceite','pulse','dose','sideeffect','day','week') ORDER BY day`)
     .bind(addDays(hoje, -365)).all();
   const r = results.filter((x) => x.kind === "weight" || x.kind === "test" || (x.day >= desde && x.day <= fim)); // peso e testes: o ano todo
   const valor = new Map(results.map((x) => [`${x.kind}|${x.day}|${x.person}|${x.k}`, x.v]));
@@ -305,16 +306,30 @@ async function contextoFamilia(env, a = {}) {
     if (pl) planos.push(pl);
   }
   const contados = new Set(), adesao = {}, feitosEm = new Set(por("eaten").map((x) => `${x.day}|${x.person}|${x.k}`));
+  // dia "com registro" = a pessoa anotou qualquer coisa nele (comida, pulei, água, fechamento, sintoma…): separa "não seguiu" de "não abriu o app"
+  const comRegistro = new Set(r.filter((x) => REGISTRO_DO_DIA.has(x.kind)).map((x) => `${x.day}|${x.person}`));
   for (const pl of planos) for (const d of pl.dias) {
     if (d.data < desde || d.data > fim || d.data < pl.inicio || contados.has(d.data)) continue;
     contados.add(d.data);
     for (const [pid, refs] of Object.entries(d.refeicoes)) {
-      const a = (adesao[pid] ||= { refeicoesPlanejadas: 0, marcadasComoFeitas: 0 });
+      const a = (adesao[pid] ||= { refeicoesPlanejadas: 0, marcadasComoFeitas: 0, diasDoPlano: 0, diasComRegistro: 0, planejadasNosDiasComRegistro: 0, feitasNosDiasComRegistro: 0 });
+      const feitas = refs.filter((m) => feitosEm.has(`${d.data}|${pid}|${m.id}`)).length;
       a.refeicoesPlanejadas += refs.length;
-      a.marcadasComoFeitas += refs.filter((m) => feitosEm.has(`${d.data}|${pid}|${m.id}`)).length;
+      a.marcadasComoFeitas += feitas;
+      a.diasDoPlano++;
+      if (comRegistro.has(`${d.data}|${pid}`)) { a.diasComRegistro++; a.planejadasNosDiasComRegistro += refs.length; a.feitasNosDiasComRegistro += feitas; }
     }
   }
-  for (const a of Object.values(adesao)) a.percentual = a.refeicoesPlanejadas ? Math.round((a.marcadasComoFeitas / a.refeicoesPlanejadas) * 100) : null;
+  const tz = tzOf(env);
+  for (const [pid, a] of Object.entries(adesao)) {
+    const pct = (x, y) => (y ? Math.round((x / y) * 100) : null);
+    a.percentual = pct(a.marcadasComoFeitas, a.refeicoesPlanejadas);
+    a.percentualNosDiasComRegistro = pct(a.feitasNosDiasComRegistro, a.planejadasNosDiasComRegistro);
+    // marcações que podem ter sido feitas só para cumprir tabela: num dia depois do dia da refeição, ou 3+ em 2 minutos
+    const comi = por("eaten").filter((x) => x.person === pid && x.updated);
+    a.marcadasDepoisDoDia = comi.filter((x) => localDate(x.updated, tz) > x.day).length;
+    a.marcadasEmLote = comi.filter((x) => comi.filter((y) => Math.abs(y.updated - x.updated) <= 120e3).length >= 3).length;
+  }
   const pesos = {};
   for (const x of por("weight")) (pesos[x.person] ||= []).push([x.day, Number(x.v)]);
   return {
@@ -353,6 +368,7 @@ async function contextoFamilia(env, a = {}) {
     comidaXSintoma: Object.fromEntries((plano?.pessoas || []).map((p) => [p.id, comidaXSintoma(plano, p.id, (k, dia, id) => valor.get(`${k}|${dia}|${p.id}|${id}`) ?? null,
       por("symptom").filter((x) => x.person === p.id).map((x) => ({ day: x.day, ...lerJsonSeguro(x.v) })), hoje)])),
     adesao,
+    comoLerAdesao: "percentual = refeições marcadas ÷ planejadas no período. percentualNosDiasComRegistro conta só os dias em que a pessoa anotou algo: a diferença entre os dois é app esquecido, não dieta furada. marcadasEmLote (3+ em 2 min: o 'comi o resto' das 21h30 ou a trava) e marcadasDepoisDoDia são marcações de memória: valem menos que as feitas na hora.",
   };
 }
 
@@ -438,7 +454,7 @@ ${JSON.stringify(exemploDoFormato())}` },
         return { publicado: true, id: resposta.id, celularesAvisados: resposta.notified, ...resumoDoPlano(plano, avisos) };
       } },
     { name: "gravar_analise", title: "Gravar a análise no app",
-      description: "Grava a sua análise (da semana, do mês ou do tratamento) no Diário da Mesa; enquanto não for lida, aparece como cartão na Hoje da pessoa. Com so_validar=true só confere e devolve como vai ficar; grave (so_validar=false) depois que o Rafael confirmar. pessoa = id do plano (rafael, marina, theo) ou familia para a análise da família toda (aparece no Diário e na Hoje de todos).",
+      description: "Grava a sua análise (da semana, do mês ou do tratamento) no Diário da Mesa; enquanto não for lida, aparece como cartão na Hoje da pessoa. Com so_validar=true só confere e devolve como vai ficar; grave (so_validar=false) depois que o Rafael confirmar: os celulares da pessoa recebem um aviso. pessoa = id do plano (rafael, marina, theo) ou familia para a análise da família toda (aparece no Diário e na Hoje de todos).",
       inputSchema: { type: "object", properties: { pessoa: { type: "string" }, titulo: { type: "string" }, texto: { type: "string" }, so_validar: { type: "boolean" } }, required: ["pessoa", "titulo", "texto", "so_validar"] },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       run: async (a) => {
@@ -452,7 +468,12 @@ ${JSON.stringify(exemploDoFormato())}` },
         if (a.so_validar !== false) return { valido: true, vaiGravar: analise };
         const lista = await lerAnalises(env, a.pessoa);
         await gravarChave(env, `analises:${a.pessoa}`, JSON.stringify([analise, ...lista].slice(0, 30)));
-        return { gravado: true, ...analise };
+        // a análise vai até a pessoa: aviso nos celulares que abrem nela (a da família não avisa, como a janela do app)
+        const devices = a.pessoa === "familia" ? {} : await getJSON(env, "devices", {});
+        const targets = Object.values(devices).filter((d) => d.sub && (d.viewPerson || d.persons?.[0]) === a.pessoa)
+          .map((device) => ({ device, payload: { kind: "analise", title: "O Claude deixou uma análise ✨", body: `${titulo}. Toque para ler.`, tag: `analise-${a.pessoa}`, url: "/" } }));
+        if (targets.length) ctx.waitUntil(pushMany(env, targets, { ttl: 86400, urgency: "normal" }));
+        return { gravado: true, celularesAvisados: targets.length, ...analise };
       } },
     { name: "ideias_do_app", title: "Ideias e feedbacks do app",
       description: "Ideias e problemas que a família escreveu em Ajustes → Ideias e feedback (mais nova primeiro): id, data, pessoa, aparelho, tipo (ideia|problema), texto, status (nova|vista|feita|nao_vai) e a resposta, se houver.",

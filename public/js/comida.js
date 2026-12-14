@@ -11,12 +11,12 @@ const NUMEROS = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5,
 const palavras = (t) => sem(t).replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 1 && !/^\d/.test(w)).map(raiz).filter((w) => !VAZIAS.has(w));
 
 /** Divide o texto em partes ("," "+" " e " " com ") e casa cada uma com o item da tabela que divide mais palavras. */
-/** itens: [{ nome, porcao, kcal, proteina, grupo }] (a tabela já lida). */
+/** itens: [{ nome, porcao, kcal, proteina, carbo, gordura, grupo }] (a tabela já lida). */
 export function estimarTexto(texto, itens) {
-  const tabela = itens.map(({ nome, porcao, kcal, proteina, grupo }) => ({ nome, kcal, proteina, p: new Set(palavras(nome)), comum: grupo === "comum",
+  const tabela = itens.map(({ nome, porcao, kcal, proteina, carbo, gordura, grupo }) => ({ nome, kcal, proteina, carbo: carbo || 0, gordura: gordura || 0, p: new Set(palavras(nome)), comum: grupo === "comum",
     g: Number((sem(porcao).match(/(\d+)\s*(g|ml)\b/) || [])[1]) || null }));
   const partes = sem(texto).split(/,|;|\+|\n| e | com /).map((s) => s.trim()).filter(Boolean);
-  let kcal = 0, proteina = 0;
+  let kcal = 0, proteina = 0, carbo = 0, gordura = 0;
   const reconhecidos = [], faltou = [];
   for (const parte of partes) {
     const ws = palavras(parte);
@@ -33,7 +33,9 @@ export function estimarTexto(texto, itens) {
     const fator = qtd * (gramas && melhor.it.g ? gramas / melhor.it.g : 1);
     kcal += melhor.it.kcal * fator;
     proteina += melhor.it.proteina * fator;
+    carbo += melhor.it.carbo * fator;
+    gordura += melhor.it.gordura * fator;
     reconhecidos.push(melhor.it.nome);
   }
-  return reconhecidos.length ? { kcal: Math.round(kcal), proteina: Math.round(proteina), reconhecidos, faltou } : null;
+  return reconhecidos.length ? { kcal: Math.round(kcal), proteina: Math.round(proteina), carbo: Math.round(carbo), gordura: Math.round(gordura), reconhecidos, faltou } : null;
 }

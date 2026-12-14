@@ -114,7 +114,7 @@ await shot("v3-50-outra-busca");
 await p.click("dialog.folha [data-act=outra-salvar]");
 await pausa(300);
 let o = JSON.parse((await reg("partial", cafe)) || "{}");
-ok(o.outra === "2× Big Mac" && o.outraKcal > 900 && o.outraProt > 40 && o.estimativa === true, "'comi outra coisa' pela busca grava kcal e proteína estimadas (2 Big Mac)");
+ok(o.outra === "2× Big Mac" && o.outraKcal > 900 && o.outraProt > 40 && o.outraCarb === 80 && o.outraGord === 54 && o.estimativa === true, "'comi outra coisa' pela busca grava kcal, proteína, carbo e gordura estimados (2 Big Mac)");
 await p.click("#toast button");
 await pausa(300);
 ok((await reg("partial", cafe)) === null, "desfazer a outra coisa volta ao que era");
