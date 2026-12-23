@@ -852,7 +852,8 @@ test("água: esperado, atraso e quando avisar (sem virar ruído)", async () => {
 test("água no cron: avisa com +250/+500 que somam, respeita o intervalo, a criança e o desligado", async () => {
   const { call, cron, flush } = setup();
   await call("POST", "/api/login", { password: "senha-forte-teste" });
-  const hoje = localDate(Date.now(), TZ);
+  // amanhã: o copo é gravado com a hora real, que tem de ser antes dos horários simulados (senão falha rodando depois das 16h50)
+  const hoje = addDays(localDate(Date.now(), TZ), 1);
   const plano = planoPara(hoje);
   plano.pessoas.push({ id: "theo", nome: "Theo", metas: { kcal: 400, proteina: 20 } });
   plano.dias[0].refeicoes.theo = [{ hora: "13:00", nome: "Almoço", kcal: 300, itens: [["Arroz", 30, "g"]] }];

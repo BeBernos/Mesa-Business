@@ -35,6 +35,8 @@ async function abrir(p) {
   await p.waitForSelector(".tl");
   await semSelo(p);
   await pausa(900);
+  // a análise não lida abre sozinha uma vez por dia e cobriria a Hoje
+  if (await p.locator("dialog.folha[open]").count()) { await p.keyboard.press("Escape"); await pausa(400); }
 }
 const irPara = async (p, aba) => { await p.evaluate((a) => { location.hash = a; }, aba); await pausa(900); await semSelo(p); await p.evaluate(() => scrollTo(0, 0)); };
 

@@ -2,7 +2,7 @@
 
 *[Leia em português](case-study.pt-BR.md)*
 
-**Role:** product, UX and engineering, end to end · **Period:** Oct 2026 – today, 22 releases · **Users:** a real family
+**Role:** product, UX and engineering, end to end · **Period:** Oct 2026 – today, 40+ releases · **Users:** a real family
 (two adults on different plans, one child), every day
 
 ## The problem
@@ -26,7 +26,7 @@ plan was written from memory — the AI never saw what was actually eaten.
 | **The plan is a JSON contract written by the AI**, interpreted by one shared engine | The app never needs a release for a new month; the AI can't produce something the app doesn't understand | The contract has to evolve carefully → every change updates the validator, the prompt, the example and the tests together |
 | **MCP connector instead of a paid API** | The user's own Claude reads the month and publishes the next plan; no API bill, no automation of the claude.ai account | Publishing needs a human "yes" → drafts in parts, validate, summary, then publish |
 | **Event log instead of documents** | "Ate only part", swaps, symptoms and purchases are all events → sync, offline queue and analytics fall out of one model | Last-write-wins per key, good enough for a family, not for a hospital |
-| **Ask, don't nag** | Adherence data is only useful if people log; proactive questions answered from the notification keep friction near zero | Strict limits (2 a day, never at night, never twice) and a switch to turn it off |
+| **Ask, don't nag** | Adherence data is only useful if people log; proactive questions answered from the notification keep friction near zero | Strict limits (3 a day including water, plus one in the evening; a kind ignored seven times rests for a week) and a switch to turn it off |
 | **Child view without calories** | Counting calories for a child is the wrong signal | "Ate well / little / refused" becomes the data the AI uses to adjust the child's meals |
 
 ## What came out
@@ -55,6 +55,21 @@ reference design instead of patching it:
   automatically, so opening the app is not a security prompt.
 - **A public twin** — this repository is generated from the private one by a script that swaps the real family for a
   fictitious one and refuses to finish if a real name is left; the README images are recorded from the live demo in CI.
+
+## Since the redesign (December 2026)
+
+Most of what followed came from a month of real logs rather than from a feature list:
+
+- **Logging had to cost less.** People follow a plan and still forget to tell the app. One evening card now closes the day in
+  a tap, "I ate the rest of the plan" answers from the notification, and a restaurant meal is logged once for everyone at the table.
+- **Fewer reminders.** The app's questions were almost never answered, so water and questions now share a cap of three a day,
+  and a kind that keeps being ignored pauses itself.
+- **iPhone parity.** iOS doesn't show action buttons on web notifications, so tapping one opens a sheet with the same answers.
+- **The plan learns what people refuse.** An item removed at a third of the meals or more goes to the AI as a list of things to replace.
+- **Honest numbers.** Unknown calories show as "or more", weight is read as a trend instead of day to day, and a new plan no
+  longer changes how past days are read.
+- **A sturdier Worker.** Devices and passkeys moved from one shared KV list to a row each in D1, after two phones could undo
+  each other's changes; each kind of reminder now fails on its own; and the server file was split by subject.
 
 ## What I would do next
 

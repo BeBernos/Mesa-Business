@@ -78,13 +78,13 @@ O app confere tudo antes de publicar. Se algo estiver errado, ele mostra a lista
 > - `nome`: o momento ("Café da manhã", "Almoço", "Lanche da tarde", "Jantar", "Ceia", "Pré-treino").
 > - `titulo`: o prato ("Peito de frango grelhado").
 > - `familia: true` quando é a mesma comida da família, que só muda a porção.
-> - `alternativas`: as **outras opções** para aquele horário (ids de `modelos` ou refeições completas). No app, a pessoa toca e troca a opção do dia; as calorias acompanham. A lista de compras segue a opção principal. Não precisa escrever "Opção 1 de 3": o app numera sozinho.
+> - `alternativas`: as **outras opções** para aquele horário (ids de `modelos` ou refeições completas). No app, a pessoa toca e troca a opção do dia; as calorias acompanham. A lista de compras acompanha a troca; a da Cesta segue a opção principal. Não precisa escrever "Opção 1 de 3": o app numera sozinho.
 > - `nota`: 1 frase.
 > - `tipo` (opcional): `cafe`, `almoco`, `jantar`, `lanche`, `ceia` ou `treino`. Escolhe o ícone; sem ele, o app deduz pelo nome.
 >
 > **Textos**
 > - `notas` são os textos explicativos (o porquê das mudanças, saúde, intestino, Theo, alertas).
-> - `secao`: `"saude"` aparece na aba Saúde da pessoa; `"plano"` aparece em Semana, em "Por que o plano é assim".
+> - `secao`: `"saude"` aparece no Diário da pessoa; `"plano"` aparece na aba Plano, em "Por que o plano é assim".
 > - `tom`: `info`, `alerta` ou `ok`.
 > - Escreva em parágrafos curtos, separados por linha em branco, com `**negrito**` no essencial. Nada de HTML.
 >

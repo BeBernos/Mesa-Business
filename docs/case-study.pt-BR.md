@@ -2,7 +2,7 @@
 
 *[Read in English](case-study.md)*
 
-**Papel:** produto, UX e engenharia, de ponta a ponta · **Período:** out/2026 – hoje, 22 versões · **Usuários:** uma
+**Papel:** produto, UX e engenharia, de ponta a ponta · **Período:** out/2026 – hoje, mais de 40 versões · **Usuários:** uma
 família de verdade (dois adultos com planos diferentes e uma criança), todo dia
 
 ## O problema
@@ -26,7 +26,7 @@ plano do mês seguinte era escrito de memória — a IA nunca via o que foi comi
 | **O plano é um contrato JSON escrito pela IA**, interpretado por um motor único | Mês novo não exige versão nova do app; a IA não consegue produzir algo que o app não entenda | O contrato evolui com cuidado → toda mudança atualiza validador, prompt, exemplo e testes juntos |
 | **Conector MCP em vez de API paga** | O Claude do próprio usuário lê o mês e publica o próximo plano; sem conta de API, sem automatizar a conta do claude.ai | Publicar exige um "sim" humano → rascunho em partes, validação, resumo e só então publicação |
 | **Registro de eventos em vez de documentos** | "Comi só parte", trocas, sintomas e compras são todos eventos → sincronização, fila offline e análises saem de um modelo só | "Vence a última gravação" por chave: bom para uma família, não para um hospital |
-| **Perguntar, não insistir** | Dado de adesão só vale se as pessoas anotam; perguntas respondidas na própria notificação deixam o atrito perto de zero | Limites rígidos (2 por dia, nunca de noite, nunca repetida) e um botão para desligar |
+| **Perguntar, não insistir** | Dado de adesão só vale se as pessoas anotam; perguntas respondidas na própria notificação deixam o atrito perto de zero | Limites rígidos (3 por dia contando a água, mais a da noite; o tipo ignorado sete vezes descansa uma semana) e um botão para desligar |
 | **Visão da criança sem calorias** | Contar calorias para criança é o sinal errado | "Comeu bem / pouco / recusou" vira o dado que a IA usa para ajustar as refeições dela |
 
 ## O que saiu
@@ -56,6 +56,23 @@ de um desenho de referência em vez de remendar:
   abrir o app não seja um susto de segurança.
 - **Um gêmeo público** — este repositório é gerado a partir do privado por um script que troca a família de verdade por
   uma fictícia e se recusa a terminar se sobrar algum nome real; as imagens do README são gravadas da demonstração no CI.
+
+## Depois da repaginação (dezembro de 2026)
+
+Quase tudo o que veio depois saiu de um mês de registros de verdade, e não de uma lista de funções:
+
+- **Anotar precisava custar menos.** As pessoas seguem o plano e mesmo assim esquecem de contar ao app. Agora um cartão à
+  noite fecha o dia num toque, "comi o resto do plano" responde na própria notificação e a refeição no restaurante é anotada
+  uma vez para todos da mesa.
+- **Menos avisos.** As perguntas do app quase nunca eram respondidas. Água e perguntas passaram a dividir um teto de três por
+  dia, e o tipo que segue ignorado pausa sozinho.
+- **iPhone em pé de igualdade.** O iOS não mostra botões em notificações da web, então tocar no aviso abre uma folha com as
+  mesmas respostas.
+- **O plano aprende o que a pessoa recusa.** O item tirado em um terço das refeições ou mais vai para a IA como algo a trocar.
+- **Números honestos.** Caloria desconhecida aparece como "ou mais", o peso é lido pela tendência e não de um dia para o
+  outro, e um plano novo não muda mais a leitura dos dias passados.
+- **Servidor mais firme.** Aparelhos e passkeys saíram de uma lista única no KV para uma linha cada no D1, porque dois celulares
+  podiam desfazer a mudança um do outro; cada tipo de aviso falha sozinho; e o arquivo do servidor foi dividido por assunto.
 
 ## O que eu faria a seguir
 

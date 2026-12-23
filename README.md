@@ -24,8 +24,8 @@ Built for a real family and used every day since October 2026: two adults and a 
 phones, one kitchen. **Mesa 3.0** (November 2026) rebuilt the whole interface around a dark "Orbit" look, a new entrance
 with the passkey asked on tap, four macro rings and a stricter rule: what belongs to one person stays on that person's screen.
 
-**At a glance:** 22 releases · used daily since Oct 2026 · 3 people on different plans · 0 runtime dependencies ·
-44 Worker and engine tests + a 90-check end-to-end run on every pull request
+**At a glance:** 40+ releases · used daily since Oct 2026 · 3 people on different plans · 0 runtime dependencies ·
+68 Worker and engine tests + a 127-check end-to-end run on every pull request
 
 > The live demo runs with a **fictitious family** (Rafael, Marina and Theo) and a plan that always moves with today's
 > date. Everything happens in your browser — the server API is simulated and nothing is sent anywhere.
@@ -44,28 +44,35 @@ with the passkey asked on tap, four macro rings and a stricter rule: what belong
 ## What it does
 
 **Today** — one timeline per person: the meal that is due *now* (tap anywhere on it to open the sheet), the rest of the
-day, treatment doses and symptoms at their time. Four rings — calories, protein, carbs and fat — plus a water bottle with
+day, treatment doses and symptoms at their time. Whoever logs for a child can close both days in one tap in the evening. Four rings — calories, protein, carbs and fat — plus a water bottle with
 a streak. If the plan arrives without carbs or fat, Mesa estimates them from the ingredients (checked against a month
 of AI-written values: about 5 g off per meal).
 
 **The meal sheet** — portions in raw and cooked weight, meal options to swap, "ate only part" (tick off what was left) and
-"something else": search an offline table of common Brazilian foods and chains, add several items with quantities, or
-estimate by type and size. Everything is marked as an estimate so the AI can refine it.
+"something else" (or something extra): search an offline table of about 420 Brazilian foods, brands and chains, add several
+items with quantities, or estimate from the text or by type and size. Everything is marked as an estimate so the AI can
+refine it, and a total with an unknown item reads "or more" instead of pretending to be exact.
+
+**Ate out together** — log a restaurant meal once for everyone who was there: half, the same or 1½ of your portion for each
+adult, and just "ate well / a little / refused" for the child.
 
 **Plan** — the week as a grid of dots (eaten, skipped, swapped), batch cooking with timers in a large-type kitchen
 mode, "why the plan is like this" notes and a printable week.
 
 **Shopping** — one list for the household, by week, by calendar month or for the whole plan, filtered by person. It
 follows the options actually chosen, knows what is already in the pantry, syncs live between phones so two people can
-split the store, and shows the cost from the family's grocery app.
+split the store, and shows the cost from the family's grocery app. Meat, planned in grams, is also shown the way the
+store sells it: how many packs or which cut, and how much is left over.
 
 **Diary** — close the day (energy, mood, symptoms) and the week, food × symptom patterns, guided reintroduction tests,
-weight from the training app, and Claude's written reviews, which arrive as a card on Today until read.
+weight from the training app read as a 7-day average and weekly trend, and Claude's written reviews — per person or for
+the family, by week or month — which open on their own until read.
 
 **Child view** — no calories: "ate well / a little / refused" per meal, the allergy always in sight, a bear mascot.
 
 **Proactive, not naggy** — reminders at meal time that skip what was eaten, with "Ate it" and "15 min" on the
-notification, a water reminder only when behind, and at most two questions a day.
+notification. Tapping it opens the same answers in the app, because iPhones don't show buttons on web notifications. Water
+reminders and questions share a cap of three a day, plus one in the evening, and a kind ignored seven times in a row rests for a week.
 
 **Entrance** — the plate draws itself, the family's three dots arrive, and the passkey is asked only when you tap.
 
@@ -83,15 +90,16 @@ scheduler, push sender and MCP server at once, and the **family's own Claude**, 
 - **At the edge** — the Worker serves the app, the REST API, passkey verification and the MCP endpoint. A cron runs every
   minute: meal reminders from a compact schedule, water nudges, the day's questions. Web Push is implemented from scratch
   (VAPID ES256 + RFC 8291).
-- **Data** — D1 holds the shared log (`kind · day · person · k · v`, last write wins) and the plans; KV holds devices,
-  subscriptions and the reminder schedule.
+- **Data** — D1 holds the shared log (`kind · day · person · k · v`, last write wins), the plans, and one row per device,
+  push subscription and passkey, so two phones never overwrite each other; KV holds the compact reminder schedule and the
+  push keys.
 - **Integrations** — the training app (Pulse) and the grocery app (Cesta) call Mesa's `Ponte` entrypoint over private
   service bindings: weight, workouts and cardio come in; the shopping list goes out and prices come back.
 
 <p align="center"><img src="docs/images/fluxo-en.png" alt="The monthly loop: read, draft, validate, publish, live, learn" width="100%"></p>
 
-**The AI loop** — MCP tools let Claude read the month (adherence, leftovers, swaps, symptoms, tests, weight, water,
-training, cost), write the plan in 7-day parts, validate it with the same engine the app uses and publish only after the
+**The AI loop** — MCP tools let Claude read the month (adherence, leftovers, items people keep removing, swaps, symptoms, tests,
+weight trend, water, training, cost), write the plan in 7-day parts, validate it with the same engine the app uses and publish only after the
 user says yes. Every phone is notified the moment it is published.
 
 ### Design decisions
@@ -103,12 +111,13 @@ user says yes. Every phone is notified the moment it is published.
 | **MCP, not a paid API** | The family's own Claude does the planning; no API bill and no automation of anyone's account. |
 | **Events, not documents** | Partial meals, swaps and purchases are all events → sync, offline and analytics from one model. |
 | **Each person, their own screen** | Treatments, tests and notes carry a person; shared texts are filtered so one person's health never shows on another's day. |
+| **A past day keeps its own plan** | Publishing a new plan never rewrites history: each day is read with the plan that was valid on it. |
 | **Estimate, then let the AI correct** | Missing macros and "something else" are estimated on the phone and flagged, so the next plan starts from better numbers. |
 
 ## Security
 
 A family password once per device, then a sliding 4-hour session; after that the app locks and the passkey (WebAuthn,
-verified on the server) is asked on tap — while notification actions keep working. Writes check `Origin`, the app can be
+verified on the server) is asked on tap — while notification actions keep working. Password attempts are rate limited. Writes check `Origin`, the app can be
 framed only by the companion training app, and the MCP endpoint lives behind a rotatable secret. Details in
 [SECURITY.md](SECURITY.md).
 
@@ -120,8 +129,8 @@ framed only by the companion training app, and the MCP endpoint lives behind a r
   that decrypts real payloads.
 - **One engine, two runtimes** — the plan module runs in the browser and in the Worker, so the server can answer "what's
   for lunch?" for the AI and the cron.
-- **Tested like a product** — 44 Worker and engine tests on Node's built-in runner (in-memory KV, D1 on `node:sqlite`)
-  and a Playwright run with about 90 checks: passkeys through a virtual authenticator, offline, gestures, large-font
+- **Tested like a product** — 68 Worker and engine tests on Node's built-in runner (in-memory KV, D1 on `node:sqlite`)
+  and a Playwright run with 127 checks: passkeys through a virtual authenticator, offline, gestures, large-font
   layout, the child view, desktop. All of it on every pull request, with screenshots kept as artifacts.
 - **Images from the product itself** — the screens and diagrams in this README are recorded from the live demo by a
   GitHub Actions workflow ([`scripts/gravar-imagens.mjs`](scripts/gravar-imagens.mjs)).
@@ -134,7 +143,7 @@ framed only by the companion training app, and the MCP endpoint lives behind a r
 public/v3/        the app: screens (views/), components (ui.js), Orbit skin (v3.css), offline food table (data/)
 public/js/        the engine shared with the Worker: plan format, macros, sync log, actions, treatment, diary
 public/sw.js      offline shell, notifications and "share a file to Mesa"
-src/              the Worker: API, cron, Web Push, WebAuthn, MCP server, water and proactive questions
+src/              the Worker, one file per subject: routes, storage, plans, cron, Web Push, WebAuthn, MCP server, suite bridges
 test/             Node tests for the Worker and engine; Playwright end-to-end run
 demo/, scripts/   the in-browser API for the live demo, icon and README image generators
 ```
