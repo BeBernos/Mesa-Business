@@ -4,7 +4,7 @@
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PADRAO = { ligado: true, acorda: "07:00", dorme: "22:00" };
 const min = (hm) => +hm.slice(0, 2) * 60 + +hm.slice(3);
-const ESPACO = { leve: 90, forte: 45 }; // minutos entre avisos do mesmo nível
+const ESPACO = 240; // minutos entre avisos: espalha os poucos do dia (TETO em proativo.js) da manhã à noite
 const QUIETO_APOS_REGISTRO = 10; // minutos
 
 /** Ajustes da água de uma pessoa, já validados (hora inválida ou janela invertida → padrão). */
@@ -35,7 +35,7 @@ export function avisoDeAgua(f) {
   if (atraso < 250) return null;
   if (f.ultimoRegistro && agora - f.ultimoRegistro < QUIETO_APOS_REGISTRO * 60e3) return null;
   const nivel = atraso >= 750 ? "forte" : "leve";
-  if (f.ultimoAviso && agora - f.ultimoAviso.at < ESPACO[nivel] * 60e3) return null;
+  if (f.ultimoAviso && agora - f.ultimoAviso.at < ESPACO * 60e3) return null;
   return nivel === "forte"
     ? { nivel, title: `Você está ${ml(atraso)} ml atrás — bora?`, body: `${litros(bebido)} de ${litros(metaMl)} L até agora. Um copo grande já ajuda.` }
     : { nivel, title: "Hora de um copo 💧", body: `${litros(bebido)} de ${litros(metaMl)} L até agora.` };

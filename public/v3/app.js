@@ -19,6 +19,7 @@ import * as planoV from "./views/plano.js";
 import * as comprasV from "./views/compras.js";
 import * as atualizarV from "./views/atualizar.js";
 import * as saudeV from "./views/saude.js";
+import * as avisoV from "./views/aviso.js";
 import { criarAparelho, garantirInscricao } from "../js/aparelho.js";
 
 // ---------- abas ----------
@@ -33,7 +34,7 @@ const VIEWS = {
 const NAV = [["hoje", "sun", "Hoje"], ["plano", "calendar-days", "Plano"], ["compras", "shopping-cart", "Compras"], ["diario", "notebook-pen", "Diário"]];
 const SEM_PLANO = new Set(["ajustes", "catalogo"]);
 const FORMS = Object.assign({}, fichaV.forms, comprasV.forms, ajustesV.forms);
-const ACTS = Object.assign({}, hojeV.acts, fichaV.acts, cozinhaV.acts, outraV.acts, maisV.acts, diarioV.acts, planoV.acts, comprasV.acts, atualizarV.acts, saudeV.acts, ajustesV.acts, catalogoV.acts, {
+const ACTS = Object.assign({}, hojeV.acts, fichaV.acts, cozinhaV.acts, outraV.acts, maisV.acts, diarioV.acts, planoV.acts, comprasV.acts, atualizarV.acts, saudeV.acts, ajustesV.acts, catalogoV.acts, avisoV.acts, {
   pessoa: (b) => { S.pessoa = b.dataset.p; render(); },
   "voltar-atual": () => { S.viewing = null; carregarPlano(); },
 });
@@ -112,7 +113,7 @@ async function carregarMeta() {
     S.online = true;
   } catch (e) {
     // travado ou sem sessão: a tela de entrada resolve (antes o erro subia e ficava sem tratamento em quem chamou)
-    if (e.auth || e.locked) return bloqueio.telaBloqueio(iniciar);
+    if (e.auth || e.locked) return travar();
     S.online = false;
   }
 }
@@ -162,6 +163,9 @@ async function carregarPlano() {
   render();
 }
 
+/** Tela de entrada; a resposta de um aviso tocado aparece por cima dela (como os botões da notificação no Android). */
+function travar() { bloqueio.telaBloqueio(iniciar); avisoV.abrirAviso(parametros); }
+
 // ---------- parâmetros de URL (notificações, atalhos e "Compartilhar → Mesa") ----------
 const ABA_ANTIGA = { hoje: "hoje", semana: "plano", compras: "compras", saude: "diario" };
 async function parametros(search = location.search) {
@@ -183,6 +187,7 @@ async function parametros(search = location.search) {
   if (q.has("fechamento") && S.plano) setTimeout(() => diarioV.abrirFecharSemana(), 0); // pergunta de domingo à noite
   if ([...q.keys()].length) history.replaceState(null, "", "/v3/" + location.hash);
   render();
+  avisoV.abrirAviso(parametros);
 }
 
 // ---------- service worker ----------
@@ -211,16 +216,17 @@ async function sincronizar(forcar = false) {
     if (S.meta?.history?.[0]?.id !== antes) { await carregarPlano(); if (antes) toast("Plano novo no ar"); }
     await log.pull();
   } catch (e) {
-    if (e.auth || e.locked) bloqueio.telaBloqueio(iniciar);
+    if (e.auth || e.locked) travar();
     return;
   }
   bloqueio.marcarUso();
 }
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
-  if (S.cfg && bloqueio.vencido()) return bloqueio.telaBloqueio(iniciar);
+  if (S.cfg && bloqueio.vencido()) return travar();
   sincronizar(true);
   render();
+  avisoV.abrirAviso(parametros);
 });
 addEventListener("online", () => sincronizar(true));
 addEventListener("mesa:atualizar", async () => { await sincronizar(true); toast("Atualizado"); });
@@ -230,17 +236,17 @@ setInterval(() => { if (document.visibilityState === "visible") sincronizar(); }
 let swOk = false;
 async function iniciar() {
   if (!swOk) { swOk = true; registrarSW(); }
-  if (S.cfg && bloqueio.vencido()) return bloqueio.telaBloqueio(iniciar);
+  if (S.cfg && bloqueio.vencido()) return travar();
   S.pessoa = S.pessoa || S.cfg?.viewPerson || null;
   if (S.meta) await carregarPlano(); // mostra o guardado enquanto confere o servidor
   try {
     const s = await api("/api/session");
     if (s.tz) { S.tz = s.tz; LS.set("app_tz", s.tz); }
     if (s.idleHours) LS.set("app_idle_h", s.idleHours);
-    if (s.locked) return bloqueio.telaBloqueio(iniciar);
+    if (s.locked) return travar();
   } catch (e) {
     // sem sessão: tela de senha/digital (entrar e destravar usam /api/login)
-    if (e.auth) return bloqueio.telaBloqueio(iniciar);
+    if (e.auth) return travar();
     S.online = false;
     return parametros();
   }
@@ -254,8 +260,8 @@ async function iniciar() {
   garantirInscricao().catch(() => {});
   bloqueio.marcarUso();
   if (novo) { LS.set("app_versao_vista", VERSAO); ajustesV.abrirAjustes("celular"); return; }
-  ajustesV.mostrarNovidades();
-  diarioV.avisarAnalise();
+  // veio de um aviso: responder primeiro; novidades e análise ficam para a próxima abertura
+  if (!(await avisoV.abrirAviso(parametros))) { ajustesV.mostrarNovidades(); diarioV.avisarAnalise(); }
   parametros();
 }
 iniciar();

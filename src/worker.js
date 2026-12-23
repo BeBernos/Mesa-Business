@@ -3,7 +3,7 @@ import { verificarAssercao, algSuportado, importarChave } from "./webauthn.js";
 import { dueBetween, upcoming, localDate, addDays } from "./schedule.js";
 import { normalizarPlano, agenda, metaAgua, listaDeCompras, totais, metaDoDia, comidaXSintoma, planoDoDia, historicoTestes, VEREDITOS, lerAgendaPulse, custoDaLista, semanas, slug } from "../public/js/plan.js";
 import { responderMcp, REGRAS, exemploDoFormato } from "./mcp.js";
-import { perguntasDoMomento, HORARIOS } from "./proativo.js";
+import { perguntasDoMomento, insistir, HORARIOS, TETO } from "./proativo.js";
 import { avisoDeAgua, cfgAgua } from "./agua.js";
 import { cfgTratamento, dosesDoDia } from "../public/js/tratamento.js";
 import { DONA } from "../public/js/trava.js";
@@ -721,7 +721,10 @@ async function rotas(req, env, ctx, url, n) {
     return json(t);
   }
   const aguaCfg = path.match(/^\/api\/agua-cfg\/([\w-]{1,24})$/);
-  if (aguaCfg && method === "GET") return json(cfgAgua(JSON.parse((await lerChave(env, `agua-cfg:${aguaCfg[1]}`)) || "null")));
+  if (aguaCfg && method === "GET") {
+    const hoje = localDate(Date.now(), tzOf(env)), ate = (await lerAvisos(env, aguaCfg[1], hoje)).tipos?.agua?.ate;
+    return json({ ...cfgAgua(JSON.parse((await lerChave(env, `agua-cfg:${aguaCfg[1]}`)) || "null")), ...(ate > hoje ? { pausado: ate } : {}) });
+  }
   if (aguaCfg && method === "PUT") {
     // mescla com o que já está guardado: desligar pela Mesa antiga não apaga os horários
     const cfg = cfgAgua({ ...JSON.parse((await lerChave(env, `agua-cfg:${aguaCfg[1]}`)) || "{}"), ...((await req.json().catch(() => null)) || {}) });
@@ -876,8 +879,23 @@ async function semRefeicoesFeitas(env, targets) {
 }
 
 // ---------- Mesa proativa (src/proativo.js decide; aqui só junta os fatos e aplica os limites) ----------
-// Pergunta para o dono do celular (a pessoa em que ele abre), no máximo 2 por dia, cada uma uma vez.
-// shortcut: as marcas "pro:<pessoa>:<dia>" ficam na tabela chaves (uma linha por pessoa por dia); limpar se um dia pesar.
+// Pergunta para o dono do celular (a pessoa em que ele abre). O que já foi avisado fica numa linha por pessoa,
+// "avisos:<pessoa>": { dia, enviados: ids de hoje, agua: último aviso de hoje, sumido: data, tipos: { <id>: estado de insistir() } }
+async function lerAvisos(env, pid, hoje) {
+  const a = JSON.parse((await lerChave(env, `avisos:${pid}`)) || "{}");
+  return a.dia === hoje ? a : { ...a, dia: hoje, enviados: [], agua: null };
+}
+const gravarAvisos = (env, pid, a) => gravarChave(env, `avisos:${pid}`, JSON.stringify(a));
+const cabeMaisUm = (a) => a.enviados.filter((id) => id !== "noite").length < TETO;
+/** Este tipo de aviso ainda vale a pena? `kinds`: o que a pessoa anota ao responder. Atualiza o estado em `a`. */
+async function valeAvisar(env, pid, a, tipo, kinds, quando) {
+  const antes = a.tipos?.[tipo];
+  const respondeu = antes && (await (await db(env)).prepare(`SELECT 1 FROM log WHERE person = ? AND updated >= ? AND kind IN (${kinds.map(() => "?").join(",")}) LIMIT 1`).bind(pid, antes.at, ...kinds).first());
+  const r = insistir(antes, !!respondeu, quando, a.dia);
+  a.tipos = { ...a.tipos, [tipo]: r.e };
+  return r.envia;
+}
+
 async function perguntas(env, aparelhos, sched, quando) {
   const tz = tzOf(env);
   const hm = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(quando));
@@ -900,19 +918,24 @@ async function perguntas(env, aparelhos, sched, quando) {
     const criancas = pid === DONA && hm === "21:30" ? Object.keys(sched.persons || {}).filter((id) => sched.agua?.[id]?.crianca) : [];
     const dependentes = await Promise.all(criancas.map(async (id) => ({ pid: id, nome: sched.persons[id], refeicoes: refeicoesDe(id), linhas: await linhasDe(id) })));
     const testes = [addDays(hoje, -1), addDays(hoje, -2)].flatMap((data) => (sched.days?.[data]?.testes || []).filter((t) => !t.pessoa || t.pessoa === pid).map((t) => ({ ...t, data })));
-    const chave = `pro:${pid}:${hoje}`;
-    const enviados = JSON.parse((await lerChave(env, chave)) || "[]");
+    const a = await lerAvisos(env, pid, hoje);
     const qs = perguntasDoMomento({
       hm, dow, hoje, pid, nome: sched.persons?.[pid] || pid, refeicoes: refeicoesDe(pid), linhas: results, dependentes, testes,
       testesHoje: (sched.days?.[hoje]?.testes || []).filter((t) => !t.pessoa || t.pessoa === pid),
-      ultimaSumido: await lerChave(env, `pro:${pid}:sumido`),
-    }).filter((q) => !enviados.includes(q.id)).slice(0, Math.max(0, 2 - enviados.length));
+      ultimaSumido: a.sumido || null,
+    }).filter((q) => !a.enviados.includes(q.id));
     for (const q of qs) {
-      enviados.push(q.id);
+      if (q.id !== "noite") {
+        if (!cabeMaisUm(a)) continue;
+        // "eaten" responde também com "skip"; pergunta que só abre uma tela não tem como ser contada como ignorada
+        const kinds = [...new Set(q.payload.respostas.flatMap((r) => (r.ops || []).flatMap((o) => (o.kind === "eaten" ? ["eaten", "skip"] : [o.kind]))))];
+        if (kinds.length && !(await valeAvisar(env, pid, a, q.id, kinds, quando))) continue;
+      }
+      a.enviados.push(q.id);
+      if (q.id === "sumido") a.sumido = hoje;
       for (const device of devs) targets.push({ device, payload: q.payload });
-      if (q.id === "sumido") await gravarChave(env, `pro:${pid}:sumido`, hoje);
     }
-    if (qs.length) await gravarChave(env, chave, JSON.stringify(enviados));
+    if (qs.length) await gravarAvisos(env, pid, a);
   }
   return targets;
 }
@@ -949,7 +972,7 @@ async function dosesNosLembretes(env, sched, targets) {
 }
 
 // ---------- água que cobra (src/agua.js decide; aqui junta os fatos e guarda quando avisou) ----------
-// Vai para o celular do dono (a pessoa em que ele abre), fora do limite das perguntas. Criança não recebe.
+// Vai para o celular do dono (a pessoa em que ele abre), dentro do TETO do dia junto com as perguntas. Criança não recebe.
 async function avisosDeAgua(env, aparelhos, sched, quando) {
   const tz = tzOf(env);
   const hm = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(quando));
@@ -967,14 +990,19 @@ async function avisosDeAgua(env, aparelhos, sched, quando) {
     if (info ? info.crianca : pid === "theo") continue; // agenda antiga sem o campo: mesma regra de js/plan.js
     const cfg = cfgAgua(JSON.parse((await lerChave(env, `agua-cfg:${pid}`)) || "null"));
     if (!cfg.ligado || hm < cfg.acorda || hm >= cfg.dorme) continue;
+    const a = await lerAvisos(env, pid, hoje);
+    if (!cabeMaisUm(a)) continue;
     const d = await db(env);
     const agua = await d.prepare(`SELECT v, updated FROM log WHERE kind = 'water' AND day = ? AND person = ? AND deleted = 0`).bind(hoje, pid).first();
     const peso = await d.prepare(`SELECT v FROM log WHERE kind = 'weight' AND person = ? AND deleted = 0 ORDER BY day DESC LIMIT 1`).bind(pid).first();
     const metaMl = metaAgua({ pessoas: [{ id: pid, metas: { agua: info?.meta || null }, peso: { atual: info?.peso || null } }] }, pid, Number(peso?.v) || null);
-    const chave = `agua-aviso:${pid}:${hoje}`;
-    const aviso = avisoDeAgua({ hm, agora: quando, metaMl, bebido: Number(agua?.v) || 0, cfg, ultimoRegistro: agua?.updated || null, ultimoAviso: JSON.parse((await lerChave(env, chave)) || "null") });
+    const aviso = avisoDeAgua({ hm, agora: quando, metaMl, bebido: Number(agua?.v) || 0, cfg, ultimoRegistro: agua?.updated || null, ultimoAviso: a.agua });
     if (!aviso) continue;
-    await gravarChave(env, chave, JSON.stringify({ at: quando, nivel: aviso.nivel }));
+    a.agua = { at: quando }; // vale também quando está em pausa: não recalcula a cada minuto
+    const envia = await valeAvisar(env, pid, a, "agua", ["water"], quando);
+    if (envia) a.enviados.push("agua");
+    await gravarAvisos(env, pid, a);
+    if (!envia) continue;
     const copo = (ml) => ({ titulo: `💧 +${ml}`, ops: [{ kind: "water", day: hoje, person: pid, k: "", add: ml }] });
     const payload = { kind: "agua", title: aviso.title, body: aviso.body, tag: `agua-${pid}-${hoje}`, url: `/?aba=hoje&pessoa=${encodeURIComponent(pid)}&dia=${hoje}`, respostas: [copo(250), copo(500)] };
     for (const device of devs) targets.push({ device, payload });

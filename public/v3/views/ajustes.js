@@ -7,7 +7,7 @@ import { tratamentoDe, guardarTrat } from "./mais.js";
 import { icon, esc, topo, abrirFolha, fecharFolha, toast } from "../ui.js";
 import { VERSAO, NOVIDADES, novasDesde } from "../../js/views/novidades.js";
 import { LS, api, log } from "../../js/sync.js";
-import { putDevice, permissao, ativarPush, proximosAvisos, testarAviso, aparelhosDaFamilia, enderecoClaude, sair, PRESETS } from "../../js/aparelho.js";
+import { putDevice, permissao, ehIphone, ativarPush, proximosAvisos, testarAviso, aparelhosDaFamilia, enderecoClaude, sair, PRESETS } from "../../js/aparelho.js";
 import { temDigital, digitalDisponivel, cadastrarDigital, removerDigital } from "../../js/views/bloqueio.js";
 
 let secao = null; // null = menu
@@ -15,6 +15,7 @@ const pessoas = () => S.plano?.pessoas || [];
 const nomeP = (id) => pessoas().find((x) => x.id === id)?.nome || id;
 const cor = (id) => (["rafael", "marina", "theo"].includes(id) ? `var(--${id})` : "var(--ac)");
 const sw = (campo, on, rotulo) => `<input type="checkbox" data-field="${campo}" ${on ? "checked" : ""} aria-label="${esc(rotulo)}">`;
+const PASSOS_IPHONE = `<b>1.</b> Abra a Mesa no Safari. <b>2.</b> Toque em Compartilhar (o quadrado com a seta; em alguns iPhones fica dentro de “•••”). <b>3.</b> Toque em <b>Adicionar à Tela de Início</b> e deixe ligada a opção de abrir como app. <b>4.</b> Abra pelo ícone novo, entre com a senha e ative as notificações aqui.`;
 const hhmm = (ms) => new Date(ms).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: S.tz });
 const diaDe = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: S.tz });
 let proximos = null, aparelhos = null, mcpUrl = null, digitalOk = null, instalar = null, ideias = null, tipoIdeia = "ideia";
@@ -60,7 +61,7 @@ function secaoAgua() {
   if (!c) api(`/api/agua-cfg/${encodeURIComponent(p.id)}`).then((r) => { cfgAgua.set(p.id, r); rerender(); }).catch(() => {});
   const v = c || { ligado: true, acorda: "07:00", dorme: "22:00" };
   return `<form class="rows" data-agua data-p="${esc(p.id)}" onsubmit="return false">
-    <label class="row"><span class="grow"><div>Lembrar de beber água</div><div class="sub">Só quando a água de ${esc(p.nome)} estiver atrasada, nunca de madrugada</div></span>
+    <label class="row"><span class="grow"><div>Lembrar de beber água</div><div class="sub">${v.pausado ? `Em pausa até ${ddmm(v.pausado)}: 7 avisos sem resposta. Volta quando ${esc(p.nome)} anotar água` : `Só quando a água de ${esc(p.nome)} estiver atrasada, no máximo 3 por dia e com 4 h entre um e outro`}</div></span>
       <input type="checkbox" name="ligado" ${v.ligado ? "checked" : ""}></label>
     <label class="row"><span class="grow">Acorda</span><input class="input hora" type="time" name="acorda" value="${esc(v.acorda)}"></label>
     <label class="row"><span class="grow">Dorme</span><input class="input hora" type="time" name="dorme" value="${esc(v.dorme)}"></label></form>`;
@@ -130,20 +131,21 @@ const PAGINAS = {
     <p class="muted">As perguntas da Mesa e o lembrete de água vão para a pessoa em que o app abre.</p>`,
   avisos: (c) => {
     const perm = permissao();
-    const estado = perm === "unsupported" ? `<div class="row aviso-dia alerta">Este navegador não suporta notificações. No Samsung, abra pelo <b>Chrome</b>.</div>`
-      : perm === "denied" ? `<div class="row aviso-dia alerta">Notificações <b>bloqueadas</b>. Libere em Configurações → Apps → Chrome (ou Mesa) → Notificações.</div>`
+    const estado = perm === "unsupported" && ehIphone() ? `<div class="row aviso-dia alerta"><span>No iPhone, os avisos só funcionam com a Mesa instalada.<br>${PASSOS_IPHONE}</span></div>`
+      : perm === "unsupported" ? `<div class="row aviso-dia alerta">Este navegador não suporta notificações. No Samsung, abra pelo <b>Chrome</b>.</div>`
+      : perm === "denied" ? `<div class="row aviso-dia alerta">Notificações <b>bloqueadas</b>. Libere em ${ehIphone() ? "Ajustes do iPhone → Notificações → Mesa" : "Configurações → Apps → Chrome (ou Mesa) → Notificações"}.</div>`
       : c.hasPush ? `<div class="row">${icon("bell")}<span class="grow"><div>Notificações ativas</div><div class="sub">Neste celular</div></span><button class="btn" data-act="aj-testar">Testar</button></div>`
       : `<div class="row">${icon("bell")}<span class="grow"><div>Desativadas</div><div class="sub">Ative para receber os horários</div></span><button class="btn cta" data-act="aj-ativar">Ativar</button></div>`;
     return `<div class="rows">${estado}
       <label class="row"><span class="grow"><div>Horário das refeições</div><div class="sub">Com o que comer e as quantidades. Não avisa o que já foi marcado.</div></span>${sw("meals", c.meals !== false, "Horário das refeições")}</label>
       <label class="row"><span class="grow">Avisar</span><select class="input hora" data-field="lead" aria-label="Quanto antes avisar">${[0, 5, 10, 15, 20, 30].map((m) => `<option value="${m}" ${Number(c.lead || 0) === m ? "selected" : ""}>${m ? `${m} min antes` : "na hora"}</option>`).join("")}</select></label>
       <label class="row"><span class="grow"><div>Resumo do dia</div><div class="sub">Um aviso de manhã com o dia todo</div></span>${c.summary?.on ? `<input class="input hora" type="time" data-field="summaryTime" value="${esc(c.summary.time || "06:30")}" aria-label="Hora do resumo">` : ""}${sw("summaryOn", c.summary?.on, "Resumo do dia")}</label>
-      <label class="row"><span class="grow"><div>Perguntas da Mesa</div><div class="sub">Quando falta algo, a Mesa pergunta como você está (no máximo 2 por dia)</div></span>${sw("proativo", c.proativo !== false, "Perguntas da Mesa")}</label>
+      <label class="row"><span class="grow"><div>Perguntas da Mesa</div><div class="sub">No máximo 3 por dia, contando os de água, mais a da noite. Um tipo sem resposta 7 vezes seguidas para por uma semana</div></span>${sw("proativo", c.proativo !== false, "Perguntas da Mesa")}</label>
       <label class="row"><span class="grow"><div>Plano novo</div><div class="sub">Avisa quando alguém atualiza o plano</div></span>${sw("updates", c.updates !== false, "Plano novo")}</label>
       <label class="row"><span class="grow"><div>Eu atualizo o plano</div><div class="sub">Lembra 3 dias e 1 dia antes do fim</div></span>${sw("uploader", !!c.uploader, "Eu atualizo o plano")}</label></div>
     <div class="sec" style="margin-top:1rem"><span>Próximos avisos</span></div><div class="rows">${proximosHtml()}</div>
-    <details class="info" style="margin-top:.75rem"><summary>Samsung: aviso atrasando?</summary>A One UI “adormece” apps para poupar bateria. Uma vez em cada celular:
-      Configurações → Bateria → Limites de uso em segundo plano → <b>Apps que nunca dormem</b> → adicione o Chrome; e Configurações → Apps → Chrome → Bateria → <b>Sem restrições</b>.</details>`;
+    ${ehIphone() ? `<p class="muted" style="margin-top:.75rem">No iPhone os avisos chegam sem botões: <b>toque no aviso</b> e a Mesa abre com as respostas (Comi, Pulei, +250 ml, lembrar em 15 min).</p>` : `<details class="info" style="margin-top:.75rem"><summary>Samsung: aviso atrasando?</summary>A One UI “adormece” apps para poupar bateria. Uma vez em cada celular:
+      Configurações → Bateria → Limites de uso em segundo plano → <b>Apps que nunca dormem</b> → adicione o Chrome; e Configurações → Apps → Chrome → Bateria → <b>Sem restrições</b>.</details>`}`;
   },
   lembretes: (c) => `<div class="rows">${(c.reminders || []).map((r) => `<div class="row"><span class="num" style="min-width:3rem">${esc(r.time)}</span>
       <span class="grow"><div>${esc(r.text)}</div><div class="sub">${r.days.length === 7 ? "todo dia" : r.days.map((d) => DIAS_SEMANA[d]).join(" · ")}</div></span>
@@ -210,6 +212,7 @@ const PAGINAS = {
     return `<div class="rows">
     ${standalone ? `<div class="row">${icon("circle-check")}<span class="grow">Instalado na tela inicial</span></div>`
       : instalar ? `<button class="row" data-act="aj-instalar">${icon("smartphone")}<span class="grow">Instalar na tela inicial</span>${icon("chevron-right")}</button>`
+      : ehIphone() ? `<div class="row">${icon("smartphone")}<span class="grow"><div>Instalar no iPhone</div><div class="sub">${PASSOS_IPHONE}</div></span></div>`
       : `<div class="row">${icon("smartphone")}<span class="grow"><div>Instalar</div><div class="sub">Chrome → ⋮ → Adicionar à tela inicial</div></span></div>`}
     <button class="row" data-act="novidades">${icon("sparkles")}<span class="grow"><div>Novidades</div><div class="sub">Versão ${esc(VERSAO)}</div></span>${icon("chevron-right")}</button>
     <a class="row" href="#catalogo">${icon("sparkles")}<span class="grow"><div>Catálogo da pele</div><div class="sub">Todos os componentes da Órbita</div></span>${icon("chevron-right")}</a>

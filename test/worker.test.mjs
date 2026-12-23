@@ -791,10 +791,8 @@ test("água: esperado, atraso e quando avisar (sem virar ruído)", async () => {
   assert.equal(avisoDeAgua({ ...base, hm: "06:30", bebido: 0 }), null, "antes de acordar");
   assert.equal(avisoDeAgua({ ...base, hm: "22:10", bebido: 0 }), null, "depois de dormir");
   assert.equal(avisoDeAgua({ ...base, bebido: 400, ultimoRegistro: T - 5 * 60e3 }), null, "acabou de beber");
-  assert.equal(avisoDeAgua({ ...base, bebido: 900, ultimoAviso: { at: T - 60 * 60e3, nivel: "leve" } }), null, "leve: 1 a cada 90 min");
-  assert.ok(avisoDeAgua({ ...base, bebido: 900, ultimoAviso: { at: T - 91 * 60e3, nivel: "leve" } }), "leve: depois de 90 min");
-  assert.equal(avisoDeAgua({ ...base, bebido: 400, ultimoAviso: { at: T - 30 * 60e3, nivel: "forte" } }), null, "forte: 1 a cada 45 min");
-  assert.ok(avisoDeAgua({ ...base, bebido: 400, ultimoAviso: { at: T - 46 * 60e3, nivel: "forte" } }), "forte: depois de 45 min");
+  assert.equal(avisoDeAgua({ ...base, bebido: 900, ultimoAviso: { at: T - 239 * 60e3 } }), null, "um a cada 4 h");
+  assert.ok(avisoDeAgua({ ...base, bebido: 900, ultimoAviso: { at: T - 241 * 60e3 } }), "depois de 4 h");
   assert.equal(avisoDeAgua({ ...base, bebido: 0, cfg: { ...cfg, ligado: false } }), null, "desligado");
 });
 
@@ -824,8 +822,7 @@ test("água no cron: avisa com +250/+500 que somam, respeita o intervalo, a cria
   assert.match(p.title, /ml atrás/);
   assert.deepEqual(p.respostas.map((r) => r.ops[0].add), [250, 500]);
   assert.equal(p.respostas[0].ops[0].kind, "water");
-  assert.equal((await enviar("13:30")).length, 0, "forte: nada antes de 45 min");
-  assert.equal((await enviar("13:46")).length, 1, "forte: de novo depois de 45 min");
+  assert.equal((await enviar("13:46")).length, 0, "nada antes de 4 h");
 
   // os botões somam no servidor (não sobrescrevem um copo anotado no app)
   await call("POST", "/api/log", { ops: [{ kind: "water", day: hoje, person: "rafael", k: "", v: "500" }] });
@@ -834,6 +831,32 @@ test("água no cron: avisa com +250/+500 que somam, respeita o intervalo, a cria
   const linha = (await call("GET", "/api/log?since=0")).body.rows.find((r) => r.kind === "water" && r.person === "rafael");
   assert.equal(linha.v, "1000");
   assert.equal((await enviar("14:40")).length, 0, "com 1 L às 14:40 não está atrasado");
+  assert.equal((await enviar("17:01")).length, 1, "4 h depois e atrasado: avisa de novo");
+  assert.equal((await enviar("21:02")).length, 1, "terceiro do dia");
+  assert.equal((await enviar("21:59")).length, 0, "teto de 3 por dia");
+});
+
+test("aviso ignorado 7 vezes seguidas para por uma semana e volta quando a pessoa responde", async () => {
+  const { insistir } = await import("../src/proativo.js");
+  let r = { e: null }, enviados = 0;
+  for (let i = 1; i <= 8; i++) { r = insistir(r.e, false, i, "2026-12-10"); enviados += r.envia; }
+  assert.equal(enviados, 7);
+  assert.equal(r.e.ate, "2026-12-17");
+  assert.equal(insistir(r.e, false, 9, "2026-12-16").envia, false, "ainda em pausa");
+  assert.deepEqual(insistir(r.e, true, 9, "2026-12-11"), { envia: true, e: { at: 9, n: 0 } }, "respondeu: volta antes");
+  const volta = insistir(r.e, false, 9, "2026-12-17");
+  assert.deepEqual(volta, { envia: true, e: { at: 9, n: 1 } }, "a pausa acabou: conta de novo");
+
+  // no cron, com o banco: 3 avisos por dia sem nenhum registro
+  const { call, cron, flush } = setup();
+  await call("POST", "/api/login", { password: "senha-forte-teste" });
+  const hoje = localDate(Date.now(), TZ), fone = fakePhone("rafael");
+  await call("PUT", "/api/devices/ap-rafael", { name: "b", persons: ["rafael"], viewPerson: "rafael", sub: fone.sub, meals: false, proativo: false });
+  await call("POST", "/api/plan", { plano: planoPara(hoje) });
+  const fora = interceptPush(); await flush(); fora.restore();
+  const dia = async (n) => { const p = interceptPush(); for (const hm of ["10:00", "14:01", "18:02", "21:55"]) await cron(localToEpoch(addDays(hoje, n), hm, TZ)); p.restore(); return p.sent.length; };
+  assert.deepEqual([await dia(0), await dia(1), await dia(2), await dia(3)], [3, 3, 1, 0]);
+  assert.equal((await call("GET", "/api/agua-cfg/rafael")).body.pausado, addDays(hoje, 9));
 });
 
 test("água: agenda guardada antes da Fase 3 (sem 'agua') usa a meta do plano depois do primeiro cron", async () => {

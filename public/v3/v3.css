@@ -194,6 +194,8 @@ dialog.folha { width: 100%; max-width: 30rem; max-height: 88dvh; margin: auto au
 dialog.folha[open] { animation: sobe .35s var(--ease); }
 dialog.folha::backdrop { background: rgba(0, 0, 0, .55); }
 dialog.folha::before { content: ""; display: block; width: 2.375rem; height: 4px; border-radius: 9px; background: rgba(255, 255, 255, .2); margin: 0 auto .875rem; }
+.aviso-respostas { display: grid; gap: .5rem; margin-top: 1.125rem; }
+.aviso-respostas .btn { min-height: 2.875rem; }
 @keyframes sobe { from { transform: translateY(40px); opacity: 0; } }
 
 /* ---------- toast com desfazer ---------- */

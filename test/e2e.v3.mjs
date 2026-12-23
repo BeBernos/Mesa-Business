@@ -71,6 +71,29 @@ await p.click("#toast button");
 await pausa(200);
 ok((await feitas()) === c0, "e o desfazer desmarca");
 
+// ---------- tocar no aviso (iPhone não mostra botões): o app abre com as respostas ----------
+// o que o service worker faz no toque: guarda o aviso e avisa a tela aberta
+const tocarAviso = (d) => p.evaluate(async (d) => {
+  await (await caches.open("pf-meta")).put("/__aviso", new Response(JSON.stringify({ ...d, tocado: Date.now() })));
+  navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { type: "open", url: d.url } }));
+}, d);
+const refeicao = await p.getAttribute(".tl .meal [data-act=comi][aria-pressed=false]", "data-m");
+const avisoRef = { kind: "meal", title: "Almoço às 13:00 (em 10 min)", body: "Arroz 80 g + Frango 120 g", url: `/?pessoa=rafael&dia=${hoje}`, snooze: true, eat: { day: hoje, person: "rafael", k: refeicao } };
+await tocarAviso(avisoRef);
+await p.waitForSelector("dialog.folha [data-act=aviso-resp]");
+await pausa(400);
+await shot("v3-15-aviso");
+ok((await p.$$eval("dialog.folha [data-act=aviso-resp]", (l) => l.map((b) => b.dataset.v).join())) === "comi,pulei,adiar", "tocar no aviso da refeição abre Comi, Pulei e lembrar em 15 min");
+await p.click("dialog.folha [data-v=comi]");
+await p.waitForSelector("#toast.on >> text=Marcado");
+ok((await reg("eaten", refeicao)) === "1", "Comi pela folha do aviso marca a refeição");
+await tocarAviso(avisoRef);
+await pausa(600);
+ok(!(await p.isVisible("dialog.folha")), "aviso de refeição já marcada não pergunta de novo");
+await p.click("#toast button");
+await pausa(300);
+ok((await feitas()) === c0, "e o desfazer volta");
+
 // ---------- ficha da refeição ----------
 // o cartão do "agora" abre a ficha tocando em qualquer parte (nome ou itens), como as outras refeições
 if (await p.isVisible(".now .itens")) {
@@ -623,6 +646,11 @@ if (real) {
   await p.waitForSelector("#bq-digital");
   await shot("v3-90-entrada");
   ok(await p.isHidden("#bq-senha"), "entrada: com digital, a senha fica guardada atrás de 'Usar a senha'");
+  // aviso tocado com a Mesa travada: responde sem destravar
+  await tocarAviso({ kind: "agua", title: "Hora de um copo 💧", body: "0,5 de 3 L até agora.", url: "/?aba=hoje", respostas: [{ titulo: "💧 +250", ops: [{ kind: "water", day: hoje, person: "rafael", k: "", add: 250 }] }] });
+  await p.click("dialog.folha [data-v=r0]");
+  await p.waitForFunction(() => localStorage.app_log_pending === "[]");
+  ok(await p.isVisible("#bq-digital"), "aviso tocado com a Mesa travada: responde e continua travada");
   await p.click("#bq-digital"); // a digital só é pedida no toque
   await p.waitForSelector(".nav", { timeout: 15000 });
   ok((await p.evaluate(() => fetch("/api/meta").then((x) => x.status))) === 200, "trava: a digital destrava de verdade");

@@ -3,6 +3,15 @@
 
 export const NOVIDADES = [
   {
+    versao: "3.0.16", data: "2026-12-23", titulo: "Responder o aviso no iPhone, e menos avisos",
+    itens: [
+      "**Toque no aviso e responda:** o iPhone não mostra botões nas notificações da Mesa. Agora, ao tocar no aviso, o app abre com as mesmas respostas: Comi, Pulei, Tomei, +250 ml, lembrar em 15 min. Funciona mesmo com a Mesa travada, e no Android também.",
+      "**Instalar no iPhone:** o passo a passo está em Ajustes → Notificações e em Ajustes → App.",
+      "**Menos avisos:** no máximo 3 por dia para cada um, somando os de água e as perguntas, mais a pergunta da noite. Os de água agora vêm com 4 horas entre um e outro. Os horários das refeições não mudam.",
+      "**Aviso ignorado descansa:** um tipo de aviso sem resposta 7 vezes seguidas para por uma semana. O de água volta antes, assim que você anotar um copo.",
+    ],
+  },
+  {
     versao: "3.0.15", data: "2026-12-23", titulo: "Plano novo não apaga mais o que você marcou",
     itens: [
       "**Plano novo:** cada dia passado agora usa o plano que valia nele. A contagem de 7 dias da trava não volta ao zero quando chega um plano novo, e o Diário mostra de novo a semana passada e o mês inteiro.",

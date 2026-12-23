@@ -29,6 +29,8 @@ export async function putDevice(patch = {}) {
 export const criarAparelho = () => putDevice({ name: "Celular", persons: [], lead: 10, meals: true, updates: true, summary: { on: false, time: "06:30" }, reminders: [] });
 
 export const pushSuportado = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+/** iPhone/iPad: só há notificação com a Mesa instalada na Tela de Início, e sem botões de resposta. */
+export const ehIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 export const permissao = () => (pushSuportado() ? Notification.permission : "unsupported");
 
 /** Mantém a inscrição de push deste celular no servidor (o navegador às vezes troca sozinho). */
@@ -48,7 +50,7 @@ export async function garantirInscricao(forcar = false) {
 
 /** Pede a permissão e liga as notificações. Devolve uma mensagem para mostrar. */
 export async function ativarPush() {
-  if (!pushSuportado()) return "Este navegador não suporta notificações. Abra no Chrome.";
+  if (!pushSuportado()) return ehIphone() ? "Instale a Mesa na Tela de Início primeiro" : "Este navegador não suporta notificações. Abra no Chrome.";
   if ((await Notification.requestPermission()) !== "granted") return "Sem permissão para notificar";
   try { await garantirInscricao(true); return "Notificações ativadas 🔔"; } catch (e) { return "Falhou: " + e.message; }
 }

@@ -1,12 +1,12 @@
 // Service worker: offline, notificações e "compartilhar arquivo com o app".
-const VERSION = "v38";
+const VERSION = "v39";
 const SHELL = `pf-shell-${VERSION}`;
 const PLANS = "pf-plans";
 const API = "pf-api";
 const ASSETS = [
   "/", "/fonts/inter.woff2", "/img/icons.svg", "/img/logo.svg", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/badge-96.png",
   "/js/plan.js", "/js/macros.js", "/js/ui.js", "/js/sync.js", "/js/state.js", "/js/acoes.js", "/js/trava.js",
-  "/v3/", "/v3/v3.css", "/v3/app.js", "/v3/ui.js", "/v3/views/hoje.js", "/v3/views/ajustes.js", "/v3/views/catalogo.js", "/v3/views/ficha.js", "/v3/views/cozinha.js", "/v3/views/outra.js", "/v3/views/mais.js", "/js/tratamento.js", "/v3/views/diario.js", "/js/diario.js", "/v3/views/plano.js", "/v3/views/compras.js", "/v3/views/saude.js", "/v3/views/atualizar.js", "/js/aparelho.js", "/v3/data/alimentos.json", "/js/comida.js", "/v3/desenhos.js", "/fonts/fredoka.woff2", "/fonts/outfit.woff2",
+  "/v3/", "/v3/v3.css", "/v3/app.js", "/v3/ui.js", "/v3/views/hoje.js", "/v3/views/ajustes.js", "/v3/views/catalogo.js", "/v3/views/ficha.js", "/v3/views/cozinha.js", "/v3/views/outra.js", "/v3/views/mais.js", "/js/tratamento.js", "/v3/views/diario.js", "/js/diario.js", "/v3/views/plano.js", "/v3/views/compras.js", "/v3/views/saude.js", "/v3/views/atualizar.js", "/v3/views/aviso.js", "/js/aparelho.js", "/v3/data/alimentos.json", "/js/comida.js", "/v3/desenhos.js", "/fonts/fredoka.woff2", "/fonts/outfit.woff2",
   "/js/views/bloqueio.js", "/js/views/novidades.js",
 ];
 
@@ -166,6 +166,8 @@ self.addEventListener("notificationclick", (e) => {
   e.waitUntil(
     (async () => {
       if (resposta) await gravar(resposta.ops, d);
+      // tocou no aviso, não num botão: o app abre uma folha com as respostas (o iPhone não mostra os botões)
+      else if (d.eat || d.respostas || d.snooze) await (await caches.open("pf-meta")).put("/__aviso", new Response(JSON.stringify({ ...d, tocado: Date.now() })));
       const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       for (const c of list) {
         if (new URL(c.url).origin === location.origin) {
