@@ -34,8 +34,8 @@ export const REGRAS = `Formato "plano-familia/2" (JSON). Regras:
 - Uma saída por semana já planejada para a família, num almoço ou jantar de sexta a domingo (salvo se o Rafael pedir diferente): "titulo" "Saída em família", itens do que pedir com a porção de cada um (ex.: pizza, 2 fatias, e salada) e uma "nota" curta de como escolher. As kcal da saída entram na conta do dia. Nada de caloria para o Theo. O que a família come fora vem em refeicoesComidasEmParte ("outra").
 - Item que a pessoa sempre tira não volta: em "itensTirados" do contexto, o que ela tirou em um terço das vezes ou mais sai do próximo plano ou é trocado por outro que cumpra o mesmo papel (ex.: salada de folhas por legume cozido). Refaça a soma do dia sem ele.
 - Teste de reintrodução: o alimento entra como item da refeição do dia, aparece em "testes" e num "avisos" do dia.
-- Textos (notas, avisos, regras): parágrafos curtos, **negrito** no essencial, sem HTML. notas.secao: "saude" (aba Saúde da
-  pessoa) ou "plano" (aba Semana). tom: info | alerta | ok.
+- Textos (notas, avisos, regras): parágrafos curtos, **negrito** no essencial, sem HTML. notas.secao: "saude" (Diário da
+  pessoa) ou "plano" (aba Plano). tom: info | alerta | ok.
 - Nada de verde em nenhum campo de cor (pode omitir "cor").
 - "contexto" do dia pode ser um texto ou {pessoa: texto}; "seNaoTreinar": {pessoa: ajuste} mostra o botão "Treinou hoje?".`;
 
