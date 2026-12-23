@@ -160,6 +160,8 @@ test("fluxo completo: aparelhos, upload, aviso de atualização, cron, adiar e i
   assert.equal(push.sent.length, 1);
   assert.equal(push.sent[0].url, marina.sub.endpoint);
   assert.equal(marina.decrypt(push.sent[0].body).kind, "update");
+  const envios = Object.fromEntries((await call("GET", "/api/devices")).body.map((d) => [d.id, d.envio]));
+  assert.ok(envios["aparelho-marina"]?.ok > Date.now() - 5000 && !envios["aparelho-rafael"], "a lista de aparelhos sabe quando saiu o último aviso de cada um");
 
   // cabeçalho VAPID: JWT ES256 válido com a chave pública publicada
   const { body: vapid } = await call("GET", "/api/vapid");
@@ -681,7 +683,7 @@ test("comida sem caloria conhecida é listada, não vira zero", async () => {
   const { semValor } = await import("../public/js/comida.js");
   const { readFileSync } = await import("node:fs");
   const itens = JSON.parse(readFileSync(new URL("../public/v3/data/alimentos.json", import.meta.url))).itens.map(([nome, porcao, kcal, proteina, carbo, gordura, grupo]) => ({ nome, porcao, kcal, proteina, carbo, gordura, grupo }));
-  assert.deepEqual(semValor("½× Popcorn Xyz Qwerty + Pizza calabresa", itens), ["Popcorn Xyz Qwerty"]);
+  assert.deepEqual(semValor("¾× Popcorn Xyz Qwerty + 1½× Pizza calabresa", itens), ["Popcorn Xyz Qwerty"]);
   assert.deepEqual(semValor("Prato, normal", itens), [], "o Estimar já tem valor");
   assert.deepEqual(itens.filter((x) => semValor(`2× ${x.nome}`, itens).length), [], "nada da própria tabela aparece como sem valor");
 });
@@ -767,6 +769,18 @@ test("planos no D1 (o antigo do KV continua abrindo) e voltar a um plano anterio
   const h = (await call("GET", "/api/meta")).body.history;
   assert.equal(h[0].title, "Plano Teste", "o anterior volta como o mais novo");
   assert.equal((await call("POST", "/api/plan/nao-existe/voltar", {})).status, 404);
+
+  // alguém ligou "Eu atualizo o plano": só esse celular troca
+  await call("PUT", "/api/devices/celular-dono", { name: "Celular do dono", uploader: true });
+  await call("PUT", "/api/devices/celular-outro", { name: "Outro" });
+  const antigo = (await call("GET", "/api/meta")).body.history.at(-1).id;
+  for (const [m, rota, corpo] of [["POST", "/api/plan", { plano: novo }], ["POST", `/api/plan/${antigo}/voltar`, {}], ["DELETE", `/api/plan/${antigo}`, {}]]) {
+    const r = await call(m, rota, { ...corpo, deviceId: "celular-outro" });
+    assert.equal(r.status, 403, `${m} ${rota}`);
+    assert.match(r.body.error, /Celular do dono/);
+  }
+  assert.deepEqual((await call("GET", "/api/meta")).body.quemAtualiza, [{ id: "celular-dono", name: "Celular do dono" }]);
+  assert.equal((await call("DELETE", `/api/plan/${antigo}`, { deviceId: "celular-dono" })).status, 200);
 });
 
 test("agenda de treino do Pulse: tipo do dia e horário do pré/pós-treino", async () => {
@@ -1218,4 +1232,33 @@ test("estimarTexto: kcal pelo texto livre (exemplos reais de 'comi outra coisa' 
   const nomes = t.map((x) => x.nome.toLowerCase());
   assert.equal(new Set(nomes).size, nomes.length - 3, "o açaí com granola, o Bis e o Wafer Bauducco aparecem em dois tamanhos");
   assert.ok(t.length >= 300 && t.every((x) => x.porcao && x.grupo && [x.kcal, x.proteina, x.carbo, x.gordura].every(Number.isFinite)));
+});
+
+test("lista de compras: gramas de carne viram embalagens da Swift", async () => {
+  const { naSwift } = await import("../public/js/swift.js");
+  assert.deepEqual(naSwift("Patinho moído", 1320), { texto: "1 pacote de 1 kg + 1 pacote de 500 g", sobra: 180 });
+  assert.deepEqual(naSwift("Peito de frango", 1000), { texto: "1 pacote de 1 kg", sobra: 0 });
+  assert.deepEqual(naSwift("Maminha", 300), { texto: "1 peça de 800 g", sobra: 500 });
+  assert.deepEqual(naSwift("Costelinha suína", 1850), { texto: "2 peças de 1 kg", sobra: 150 });
+  assert.equal(naSwift("Presunto", 200), null, "sem embalagem conhecida fica só em gramas");
+  assert.equal(naSwift("Picanha", 0), null);
+});
+
+test("itens tirados 3 vezes ou mais vão para o contexto; refeição trocada inteira não conta", async () => {
+  const { itensTirados } = await import("../src/conector.js");
+  const dias = ["01", "02", "03", "04", "05"].map((d) => ({ data: `2026-12-${d}`, refeicoes: { marina: [{ id: "a", itens: [{ nome: "Arroz" }, { nome: "Azeite" }] }] } }));
+  const reg = Object.fromEntries(dias.map((d) => [`eaten|${d.data}`, "1"]));
+  for (const d of ["01", "02", "03"]) reg[`partial|2026-12-${d}`] = JSON.stringify({ fora: ["Azeite"] });
+  reg["partial|2026-12-04"] = JSON.stringify({ fora: ["Arroz", "Azeite"], outra: "Pizza", outraKcal: 600 });
+  assert.deepEqual(itensTirados(dias, (k, d) => reg[`${k}|${d}`]), { marina: [{ item: "Azeite", tirou: 3, de: 4 }] });
+});
+
+test("tendência do peso: média de 7 dias e kg por semana; com poucas pesagens não inventa", async () => {
+  const { tendenciaPeso } = await import("../public/js/plan.js");
+  const t = tendenciaPeso([["2026-12-01", 80], ["2026-12-08", 79.5], ["2026-12-15", 79], ["2026-12-20", 79.4], ["2026-12-22", 78.2]]);
+  assert.equal(t.media, 78.8, "79,4 e 78,2 (15/12 já ficou a 7 dias)");
+  assert.ok(t.porSemana < -0.3 && t.porSemana > -0.7, String(t.porSemana));
+  assert.equal(tendenciaPeso([["2026-12-20", 80], ["2026-12-21", 79]]).porSemana, null);
+  assert.equal(tendenciaPeso([["2026-12-20", 80], ["2026-12-21", 79], ["2026-12-22", 79]]).porSemana, null, "três dias seguidos não são tendência");
+  assert.equal(tendenciaPeso([]), null);
 });

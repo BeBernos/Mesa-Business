@@ -120,9 +120,20 @@ async function passkeyVerificar(req, env, url) {
 
 // ---------- planos ----------
 
+/** Celulares com "Eu atualizo o plano" ligado. */
+const quemAtualiza = async (env) => Object.values(await lerItens(env, "dev:")).filter((d) => d.uploader);
+/** Só eles trocam o plano da família; sem nenhum ligado, qualquer um troca. É contra toque sem querer, não contra má-fé. */
+async function barrarTroca(env, deviceId) {
+  const donos = await quemAtualiza(env);
+  return !donos.length || donos.some((d) => d.id === deviceId) ? null
+    : json({ error: `Só ${donos.map((d) => d.name).join(" ou ")} troca o plano da família. Para trocar por aqui, ligue “Eu atualizo o plano” em Ajustes → Notificações.` }, 403);
+}
+
 async function uploadPlan(req, env, ctx) {
   const body = await req.json().catch(() => null);
   if (!body || !body.plano) return json({ error: "Plano ausente" }, 400);
+  const barrado = await barrarTroca(env, body.deviceId);
+  if (barrado) return barrado;
   const { status, resposta } = await publicar(env, ctx, typeof body.plano === "string" ? body.plano : JSON.stringify(body.plano), body.deviceId);
   return json(resposta, status);
 }
@@ -323,8 +334,8 @@ async function rotas(req, env, ctx, url, n) {
   }
 
   if (path === "/api/meta") {
-    const [meta, sched] = await Promise.all([lerMeta(env), getJSON(env, "sched", {})]);
-    return json({ history: meta.history, persons: sched.persons || {}, lastDate: sched.lastDate || null, today: localDate(Date.now(), tzOf(env)), precosCesta: await precosCesta(env) });
+    const [meta, sched, donos] = await Promise.all([lerMeta(env), getJSON(env, "sched", {}), quemAtualiza(env)]);
+    return json({ history: meta.history, persons: sched.persons || {}, lastDate: sched.lastDate || null, today: localDate(Date.now(), tzOf(env)), precosCesta: await precosCesta(env), quemAtualiza: donos.map((d) => ({ id: d.id, name: d.name })) });
   }
 
   if (path === "/api/plan" && method === "POST") return uploadPlan(req, env, ctx);
@@ -338,12 +349,19 @@ async function rotas(req, env, ctx, url, n) {
     const raw = await lerPlanoBruto(env, volta[1]);
     if (raw === null) return json({ error: "Plano não encontrado" }, 404);
     const { deviceId } = await req.json().catch(() => ({}));
+    const barrado = await barrarTroca(env, deviceId);
+    if (barrado) return barrado;
     const { status, resposta } = await publicar(env, ctx, raw, deviceId);
     return json(resposta, status);
   }
 
   let m = path.match(/^\/api\/plan\/([\w-]+)$/);
-  if (m && method === "DELETE") { await deletePlan(env, m[1]); return json({ ok: true }); }
+  if (m && method === "DELETE") {
+    const barrado = await barrarTroca(env, (await req.json().catch(() => ({}))).deviceId);
+    if (barrado) return barrado;
+    await deletePlan(env, m[1]);
+    return json({ ok: true });
+  }
   if (m && method === "GET") {
     const raw = await lerPlanoBruto(env, m[1]);
     if (raw === null) return json({ error: "Plano não encontrado" }, 404);
@@ -351,7 +369,8 @@ async function rotas(req, env, ctx, url, n) {
   }
 
   if (path === "/api/devices" && method === "GET") {
-    return json(Object.values(await lerItens(env, "dev:")).map((d) => ({ id: d.id, name: d.name, persons: d.persons, hasPush: !!d.sub, lastSeen: d.lastSeen })));
+    const [devs, envios] = await Promise.all([lerItens(env, "dev:"), lerItens(env, "envio:")]);
+    return json(Object.values(devs).map((d) => ({ id: d.id, name: d.name, persons: d.persons, hasPush: !!d.sub, lastSeen: d.lastSeen, envio: envios[d.id] || null })));
   }
 
   m = path.match(/^\/api\/devices\/([\w-]{8,64})(\/test|\/upcoming)?$/);
@@ -366,7 +385,7 @@ async function rotas(req, env, ctx, url, n) {
       return json(publicDevice(novo));
     }
     if (!action && method === "DELETE") {
-      await gravarChave(env, `dev:${id}`, null);
+      await Promise.all([gravarChave(env, `dev:${id}`, null), gravarChave(env, `envio:${id}`, null)]);
       await apagarDigitais(env, id);
       return json({ ok: true });
     }
@@ -377,7 +396,7 @@ async function rotas(req, env, ctx, url, n) {
     }
     if (action === "/test" && method === "POST") {
       if (!dev.sub) return json({ error: "Este aparelho ainda não ativou as notificações" }, 400);
-      const [r] = await pushMany(env, [{ device: dev, payload: { kind: "test", title: "✅ Notificações funcionando", body: `Tudo certo no ${dev.name}.`, tag: "test", url: "/" } }]);
+      const [r] = await pushMany(env, [{ device: dev, payload: { kind: "test", title: "Notificações funcionando", body: `Tudo certo no ${dev.name}.`, tag: "test", url: "/" } }]);
       return json(r, r.ok ? 200 : 502);
     }
   }

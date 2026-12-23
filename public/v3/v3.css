@@ -194,6 +194,9 @@ dialog.folha { width: 100%; max-width: 30rem; max-height: 88dvh; margin: auto au
 dialog.folha[open] { animation: sobe .35s var(--ease); }
 dialog.folha::backdrop { background: rgba(0, 0, 0, .55); }
 dialog.folha::before { content: ""; display: block; width: 2.375rem; height: 4px; border-radius: 9px; background: rgba(255, 255, 255, .2); margin: 0 auto .875rem; }
+.junto { display: grid; gap: .375rem; margin-top: .75rem; }
+.junto .chips { margin: 0; }
+.toque-quem { display: grid; gap: .5rem; margin-top: .875rem; }
 .aviso-respostas { display: grid; gap: .5rem; margin-top: 1.125rem; }
 .aviso-respostas .btn { min-height: 2.875rem; }
 @keyframes sobe { from { transform: translateY(40px); opacity: 0; } }
@@ -419,6 +422,7 @@ details.nota-plano summary { cursor: pointer; }
 .peso-v { font: 300 1.75rem var(--num); }
 .peso-linha { display: block; width: 100%; height: 4rem; margin-top: .5rem; }
 .peso-linha polyline { fill: none; stroke: var(--ac); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.peso-linha .cru { stroke-width: 1; opacity: .4; }
 .peso-in { font: 300 2rem var(--num); text-align: center; margin-top: .75rem; }
 .selo { flex: none; font-size: .72rem; padding: .25rem .625rem; border-radius: 999px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
 .dose-teste { display: flex; gap: .75rem; align-items: flex-start; padding: .625rem 0; border-top: 1px solid var(--line); font-size: .82rem; }

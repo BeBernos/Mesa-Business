@@ -31,6 +31,9 @@ export async function pushMany(env, targets, opts = {}) {
     }),
   );
   for (const [i, r] of results.entries()) {
+    // último envio que deu certo e último que falhou, para a lista de aparelhos dizer quem parou de receber
+    const antes = (await lerItem(env, `envio:${r.id}`)) || {};
+    await gravarItem(env, `envio:${r.id}`, r.ok ? { ok: Date.now() } : { ...antes, falhou: Date.now(), morreu: !!r.gone });
     if (!r.gone) continue;
     const d = await lerItem(env, `dev:${r.id}`);
     // o celular pode ter mandado uma inscrição nova enquanto o envio falhava: essa fica

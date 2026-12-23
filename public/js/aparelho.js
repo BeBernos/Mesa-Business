@@ -57,6 +57,8 @@ export async function ativarPush() {
 
 export const proximosAvisos = () => api(`/api/devices/${S.deviceId}/upcoming`);
 export const testarAviso = () => api(`/api/devices/${S.deviceId}/test`, { method: "POST" });
+/** Este celular pode trocar o plano? Só os que ligaram "Eu atualizo o plano"; sem nenhum ligado, todos podem. */
+export const outrosTrocam = () => { const q = S.meta?.quemAtualiza || []; return q.length && !S.cfg?.uploader && !q.some((d) => d.id === S.deviceId) ? q.map((d) => d.name).join(" ou ") : ""; };
 export const aparelhosDaFamilia = () => api("/api/devices");
 export const enderecoClaude = async (novo = false) => (await api("/api/mcp", novo ? { method: "POST" } : {})).url;
 

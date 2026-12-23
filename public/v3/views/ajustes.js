@@ -7,7 +7,7 @@ import { tratamentoDe, guardarTrat } from "./mais.js";
 import { icon, esc, topo, abrirFolha, fecharFolha, toast } from "../ui.js";
 import { VERSAO, NOVIDADES, novasDesde } from "../../js/views/novidades.js";
 import { LS, api, log } from "../../js/sync.js";
-import { putDevice, permissao, ehIphone, ativarPush, proximosAvisos, testarAviso, aparelhosDaFamilia, enderecoClaude, sair, PRESETS } from "../../js/aparelho.js";
+import { putDevice, permissao, ehIphone, ativarPush, proximosAvisos, testarAviso, aparelhosDaFamilia, outrosTrocam, enderecoClaude, sair, PRESETS } from "../../js/aparelho.js";
 import { temDigital, digitalDisponivel, cadastrarDigital, removerDigital } from "../../js/views/bloqueio.js";
 
 let secao = null; // null = menu
@@ -115,6 +115,13 @@ function secaoTratamento() {
 }
 
 // ---------- páginas ----------
+const quando = (ms) => new Date(ms).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+/** Como andam os avisos de um celular: o que o Google ou a Apple responderam no último envio. */
+function avisosDe({ hasPush, envio: e }) {
+  if (!hasPush) return e?.morreu ? `<b>avisos pararam em ${quando(e.falhou)}</b>: abra a Mesa nele e ative em Notificações` : "avisos desligados";
+  if (e?.falhou) return `<b>último aviso falhou em ${quando(e.falhou)}</b>${e.ok ? ` · o último que saiu foi em ${quando(e.ok)}` : ""}`;
+  return e?.ok ? `avisos ativos · último em ${quando(e.ok)}` : "avisos ativos";
+}
 function proximosHtml() {
   if (proximos === null) { proximos = undefined; proximosAvisos().then((u) => { proximos = u; rerender(); }).catch(() => { proximos = []; rerender(); }); }
   if (!proximos) return `<div class="row"><span class="muted">carregando…</span></div>`;
@@ -142,7 +149,7 @@ const PAGINAS = {
       <label class="row"><span class="grow"><div>Resumo do dia</div><div class="sub">Um aviso de manhã com o dia todo</div></span>${c.summary?.on ? `<input class="input hora" type="time" data-field="summaryTime" value="${esc(c.summary.time || "06:30")}" aria-label="Hora do resumo">` : ""}${sw("summaryOn", c.summary?.on, "Resumo do dia")}</label>
       <label class="row"><span class="grow"><div>Perguntas da Mesa</div><div class="sub">No máximo 3 por dia, contando os de água, mais a da noite. Um tipo sem resposta 7 vezes seguidas para por uma semana</div></span>${sw("proativo", c.proativo !== false, "Perguntas da Mesa")}</label>
       <label class="row"><span class="grow"><div>Plano novo</div><div class="sub">Avisa quando alguém atualiza o plano</div></span>${sw("updates", c.updates !== false, "Plano novo")}</label>
-      <label class="row"><span class="grow"><div>Eu atualizo o plano</div><div class="sub">Lembra 3 dias e 1 dia antes do fim</div></span>${sw("uploader", !!c.uploader, "Eu atualizo o plano")}</label></div>
+      <label class="row"><span class="grow"><div>Eu atualizo o plano</div><div class="sub">Lembra 3 dias e 1 dia antes do fim. Com isto ligado em algum celular, só ele troca o plano pelo app</div></span>${sw("uploader", !!c.uploader, "Eu atualizo o plano")}</label></div>
     <div class="sec" style="margin-top:1rem"><span>Próximos avisos</span></div><div class="rows">${proximosHtml()}</div>
     ${ehIphone() ? `<p class="muted" style="margin-top:.75rem">No iPhone os avisos chegam sem botões: <b>toque no aviso</b> e a Mesa abre com as respostas (Comi, Pulei, +250 ml, lembrar em 15 min).</p>` : `<details class="info" style="margin-top:.75rem"><summary>Samsung: aviso atrasando?</summary>A One UI “adormece” apps para poupar bateria. Uma vez em cada celular:
       Configurações → Bateria → Limites de uso em segundo plano → <b>Apps que nunca dormem</b> → adicione o Chrome; e Configurações → Apps → Chrome → Bateria → <b>Sem restrições</b>.</details>`}`;
@@ -164,15 +171,15 @@ const PAGINAS = {
       <input type="checkbox" data-intestino="${esc(p.id)}" ${acompanhaIntestino(p.id) ? "checked" : ""} aria-label="Acompanhar o intestino"></label></div>` : ""}${secaoTratamento()}`;
   },
   plano: () => {
-    const hist = S.meta?.history || [], atual = S.planoInfo;
+    const hist = S.meta?.history || [], atual = S.planoInfo, donos = outrosTrocam();
     return `<div class="glass card">${atual ? `<b>${esc(atual.title)}</b><div class="muted">${ddmm(atual.from)} a ${ddmm(atual.to)}${atual.uploadedAt ? ` · enviado ${new Date(atual.uploadedAt).toLocaleDateString("pt-BR")}` : ""}${atual.by ? ` por ${esc(atual.by)}` : ""}</div>` : `<div class="muted">Nenhum plano ainda.</div>`}
-      <button class="btn cta block" data-act="atualizar" style="margin-top:.75rem">${icon("upload", "sm")}Atualizar plano do mês</button>
+      ${donos ? `<p class="muted" style="margin:.625rem 0 0">Quem troca o plano é <b>${esc(donos)}</b>. Para trocar por este celular, ligue “Eu atualizo o plano” em Notificações.</p>` : `<button class="btn cta block" data-act="atualizar" style="margin-top:.75rem">${icon("upload", "sm")}Atualizar plano do mês</button>`}
       <p class="muted" style="margin:.625rem 0 0">O jeito mais fácil é pedir ao Claude com o conector (Ajustes → Claude): ele publica direto aqui.</p></div>
     ${hist.length > 1 ? `<div class="sec" style="margin-top:1rem"><span>Histórico</span></div><div class="rows">${hist.map((h, i) => `<div class="row" style="flex-wrap:wrap"><span class="grow"><div>${esc(h.title)}${i === 0 ? " · mais novo" : ""}</div>
       <div class="sub">${ddmm(h.from)}–${ddmm(h.to)}${h.uploadedAt ? ` · ${new Date(h.uploadedAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}` : ""}${h.by ? ` · ${esc(h.by)}` : ""}</div></span>
       <span class="go">${h.kind === "v2" ? `<button class="btn txt" data-act="ver-plano" data-id="${esc(h.id)}">${S.planoInfo?.id === h.id ? "Aberto" : "Ver"}</button>` : ""}
-      ${i > 0 && h.kind === "v2" ? `<button class="btn txt" data-act="aj-voltar-plano" data-id="${esc(h.id)}">${icon("rotate-ccw", "sm")}Voltar a este</button>` : ""}
-      <button class="btn txt" data-act="aj-apagar-plano" data-id="${esc(h.id)}" aria-label="Apagar ${esc(h.title)}">${icon("x", "sm")}</button></span></div>`).join("")}</div>` : ""}`;
+      ${!donos && i > 0 && h.kind === "v2" ? `<button class="btn txt" data-act="aj-voltar-plano" data-id="${esc(h.id)}">${icon("rotate-ccw", "sm")}Voltar a este</button>` : ""}
+      ${donos ? "" : `<button class="btn txt" data-act="aj-apagar-plano" data-id="${esc(h.id)}" aria-label="Apagar ${esc(h.title)}">${icon("x", "sm")}</button>`}</span></div>`).join("")}</div>` : ""}`;
   },
   ideias: () => {
     // a lista chega depois: troca só ela (redesenhar a página apagaria o que já foi digitado)
@@ -194,7 +201,7 @@ const PAGINAS = {
   familia: () => {
     if (aparelhos === null) { aparelhos = undefined; aparelhosDaFamilia().then((d) => { aparelhos = d; rerender(); }).catch(() => { aparelhos = []; rerender(); }); }
     return `<div class="rows">${(aparelhos || []).map((d) => `<div class="row">${icon("smartphone", "sm")}<span class="grow"><div>${esc(d.name)}${d.id === S.deviceId ? " · este" : ""}</div>
-      <div class="sub">${d.persons.map((p) => esc(nomeP(p))).join(", ") || "sem pessoas"} · ${d.hasPush ? "avisos ativos" : "sem avisos"}</div></span></div>`).join("") || `<div class="row muted">${aparelhos ? "Nenhum aparelho." : "carregando…"}</div>`}</div>
+      <div class="sub">${d.persons.map((p) => esc(nomeP(p))).join(", ") || "sem pessoas"} · ${avisosDe(d)}</div></span></div>`).join("") || `<div class="row muted">${aparelhos ? "Nenhum aparelho." : "carregando…"}</div>`}</div>
     <div class="sec" style="margin-top:1rem"><span>Treino</span></div>
     <div class="rows"><a class="row" href="https://pulse.example.workers.dev/" target="_blank" rel="noopener">${icon("dumbbell")}<span class="grow"><div>Abrir o Pulse</div><div class="sub">O app de treino manda o peso, o treino do dia e o cardio para a Mesa</div></span>${icon("chevron-right")}</a></div>`;
   },
@@ -284,7 +291,7 @@ export const acts = {
   "ver-plano": (b) => { dispatchEvent(new CustomEvent("plano:ver", { detail: { id: b.dataset.id } })); },
   "aj-apagar-plano": async (b) => {
     if (!confirm("Apagar este plano do histórico? Os lembretes dele também somem.")) return;
-    try { await api(`/api/plan/${b.dataset.id}`, { method: "DELETE" }); dispatchEvent(new CustomEvent("plano:trocar", { detail: { refresh: true } })); toast("Apagado"); }
+    try { await api(`/api/plan/${b.dataset.id}`, { method: "DELETE", body: JSON.stringify({ deviceId: S.deviceId }) }); dispatchEvent(new CustomEvent("plano:trocar", { detail: { refresh: true } })); toast("Apagado"); }
     catch (e) { toast(e.message); }
   },
   "aj-voltar-plano": async (b) => {

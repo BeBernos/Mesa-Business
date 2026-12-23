@@ -14,6 +14,8 @@ import { api } from "../../js/sync.js";
 import { diaDe, DIAS_SEMANA, DIAS_LONGOS, MESES, diaSemana, somaDias, difDias, fmtQtd, metaAgua, horaPeloPulse, testesDoDia, destaqueDe } from "../../js/plan.js";
 import { esc, icon, aneis, garrafa, macros, dias, refeicao, cartaoDaVez, linhaDoTempo, toast, topo, abrirFolha, fecharFolha, nota } from "../ui.js";
 import { abrirFicha } from "./ficha.js";
+import { abrirOutra } from "./outra.js";
+import { cartaoToque, actsToque } from "./toque.js";
 
 const saudacao = () => { const h = agoraMin() / 60; return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
 const cap = (t) => t.replace(/^./, (c) => c.toUpperCase());
@@ -124,6 +126,8 @@ function estadoTrava() {
   const seq = sequencia(CTX, ps, hoje());
   return seq >= DIAS_PARA_SOLTAR ? { solta: true, seq } : { seq, ...corte(CTX, ps, S.data, hoje()) };
 }
+/** A trava esconde as próximas refeições. */
+const visiveis = (tv, refs) => (tv?.hora != null ? refs.filter((m) => m.hora <= tv.hora) : refs);
 const nomeDe = (pid) => S.plano.pessoas.find((x) => x.id === pid)?.nome || pid;
 
 function cartaoTrava(tv, escondidas) {
@@ -160,7 +164,7 @@ export function render() {
     ${macros({ feito: base, meta: { proteina: r.meta.proteina, carbo: r.plano.carbo, gordura: r.plano.gordura } })}`;
 
   const tv = estadoTrava();
-  const refs = tv?.hora != null ? r.refeicoes.filter((m) => m.hora <= tv.hora) : r.refeicoes; // a trava esconde as próximas
+  const refs = visiveis(tv, r.refeicoes);
   const agora = agoraMin();
   // o horário que a tela mostra (o treino do Pulse pode adiantar ou atrasar o pré/pós-treino) também decide o "agora"
   const horas = refs.map((m) => (!r.naoTreinou && r.pulse?.treino && horaPeloPulse(m, r.pulse.hora)) || m.hora);
@@ -197,7 +201,7 @@ export function render() {
 
   // no computador: duas colunas (painel e avisos | linha do tempo); no celular, uma embaixo da outra
   return `${crianca ? ceu() : ""}<div class="page hoje-pc"><div class="col-a">${topo(titulo, sub, crianca ? urso("oi", 52) : "")}${dias(semana(), S.data)}${painel}
-    <div class="avisos">${avisosDoDia(r, p, futuro)}</div></div>
+    <div class="avisos">${tv && ehHoje ? cartaoToque(CTX) : ""}${avisosDoDia(r, p, futuro)}</div></div>
     <div class="col-b"><div class="sec"><span>Refeições</span><span>${futuro ? `${r.refeicoes.length} no plano` : `${feitas} de ${r.refeicoes.length}`}</span></div>
     ${linha.length ? linhaDoTempo(linha.map((x) => x.html)) : tv?.hora != null ? "" : `<p class="muted">Nada planejado para ${esc(p.nome)} neste dia.</p>`}${cartaoTrava(tv, r.refeicoes.length - refs.length)}${preparo}${regras}</div></div>
     ${!ehHoje ? "" : `<button class="fab" data-act="mais" aria-label="Anotar sintoma, água ou efeito">${icon("plus")}</button>`}`;
@@ -273,6 +277,7 @@ async function decidir(v, mudar) {
 }
 
 export const acts = {
+  ...actsToque(CTX),
   "trat-estender": () => decidir("estender", { dias: tratamentoDe(S.pessoa).dias + 14, fim: null }),
   "trat-parar": () => { const t = tratamentoDe(S.pessoa); decidir("parar", { fim: somaDias(t.inicio, t.dias - 1) }); },
   "trat-reintro": () => decidir("reintroducao"),
@@ -285,6 +290,12 @@ export const acts = {
   },
   "trava-pulei": (b) => marcarPulei(b.dataset.d, b.dataset.p, b.dataset.m),
   dia: (b) => irPara(b.dataset.d),
+  // "Comemos fora": começa na refeição mais perto de agora
+  "mais-fora": () => {
+    const refs = visiveis(estadoTrava(), resumoDia(S.data, S.pessoa).refeicoes), longe = (m) => Math.abs(minDe(m.hora) - agoraMin());
+    if (!refs.length) return toast("Marque primeiro as refeições de ontem");
+    abrirOutra([...refs].sort((a, b) => longe(a) - longe(b))[0].id, false, refs);
+  },
   "amanha-comi": () => {
     const { pessoa } = S, h = hoje(), kid = !!S.plano.pessoas.find((x) => x.id === pessoa)?.crianca;
     const fotos = PA.pend.map((m) => [m.id, foto(h, pessoa, m.id)]);

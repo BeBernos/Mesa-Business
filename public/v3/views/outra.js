@@ -1,7 +1,8 @@
 // Comi outra coisa (spec §7.3): buscar numa tabela offline (comuns no Brasil + redes) ou estimar por tipo × tamanho.
 // Grava no lugar da refeição pelo salvarParte de sempre, marcado como estimativa (o Claude vê no contexto e refina).
-import { S, resumoDia, rerender, parcial, semCaloria, futuro, AVISO_FUTURO } from "../../js/state.js";
+import { S, resumoDia, rerender, parcial, semCaloria, minDe, futuro, AVISO_FUTURO } from "../../js/state.js";
 import { salvarParte, foto, restaurar } from "../../js/acoes.js";
+import { ACEITE } from "./ficha.js";
 import { esc, fmt, icon, abrirFolha, fecharFolha, toast } from "../ui.js";
 import { log } from "../../js/sync.js";
 import { estimarTexto, semValor } from "../../js/comida.js";
@@ -16,6 +17,7 @@ export const ESTIMATIVAS = {
 };
 const TAMANHOS = [["leve", "Leve"], ["normal", "Normal"], ["exagerei", "Exagerei"]];
 
+const ehCrianca = (pid) => !!S.plano?.pessoas.find((x) => x.id === pid)?.crianca;
 let tabela = null; // [{ nome, porcao, kcal, proteina, carbo, gordura, grupo, chave }]
 const semAcento = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 let falhouTabela = false;
@@ -42,6 +44,7 @@ export async function completarSemKcal() {
   const t = await carregarTabela();
   let n = 0;
   for (const r of t ? log.all("partial", (x) => String(x.v).includes('"outra"') && !String(x.v).includes('"faltaKcal"')) : []) {
+    if (ehCrianca(r.person)) continue; // criança não conta caloria
     let p; try { p = JSON.parse(r.v); } catch (e) { continue; }
     const est = p.outra && estimarTexto(p.outra, t);
     if (!p.outra) continue;
@@ -76,27 +79,48 @@ export function somarTambem(antes, novo) {
   return { ...resto, outra: `${antes.outra} + ${novo.outra}`.slice(0, 400), outraKcal: soma("outraKcal"), outraProt: soma("outraProt"),
     outraCarb: soma("outraCarb"), outraGord: soma("outraGord"), ...(semKcal && novo.semKcal ? { semKcal: true } : { estimativa: true, ...faltando([...semCaloria(antes), ...semCaloria(novo)]) }) };
 }
-const fmtQ = (q) => (q === 0.5 ? "½" : Number.isInteger(q) ? String(q) : `${Math.floor(q)}½`);
+const fmtQ = (q) => `${Math.floor(q) || ""}${{ 0.25: "¼", 0.5: "½", 0.75: "¾" }[q % 1] || ""}`;
 
-function escolha() {
+/** O que vai para o registro, na porção de cada um: `f` = 1 é a de quem anota; ½ e 1½ são as dos outros. */
+function escolha(f = 1) {
+  const vezes = f === 1 ? "" : `${fmtQ(f)}× `, x = (n) => Math.round(n * f);
   if (E.modo === "estimar") {
-    const f = E.tipo && E.tam && ESTIMATIVAS[E.tipo][E.tam];
+    const e = E.tipo && E.tam && ESTIMATIVAS[E.tipo][E.tam];
     const tipo = `${ESTIMATIVAS[E.tipo]?.rotulo.toLowerCase()}, ${TAMANHOS.find((t) => t[0] === E.tam)?.[1].toLowerCase()}`;
-    return f ? { outra: (E.termo.trim() ? `${E.termo.trim().slice(0, 90)} (${tipo})` : tipo.replace(/^./, (c) => c.toUpperCase())), outraKcal: Math.round((f[0] + f[1]) / 2), outraProt: f[2], faixa: [f[0], f[1]], fonte: "estimar" } : null;
+    return e ? { outra: vezes + (E.termo.trim() ? `${E.termo.trim().slice(0, 90)} (${tipo})` : tipo.replace(/^./, (c) => c.toUpperCase())), outraKcal: x((e[0] + e[1]) / 2), outraProt: x(e[2]), faixa: [x(e[0]), x(e[1])], fonte: "estimar" } : null;
   }
   // com itens achados, é preciso escolher; sem nada na tabela, dá para registrar só o nome (sem kcal)
   if (!E.itens.length) {
     const t = E.termo.trim(), est = t && tabela && estimarTexto(t, tabela);
     if (!t || buscar(E.termo).length) return null;
-    return est ? { outra: t.slice(0, 120), outraKcal: est.kcal, outraProt: est.proteina, outraCarb: est.carbo, outraGord: est.gordura, fonte: "texto", ...faltando(est.faltou) } : { outra: t.slice(0, 120), semKcal: true };
+    return est ? { outra: vezes + t.slice(0, 120), outraKcal: x(est.kcal), outraProt: x(est.proteina), outraCarb: x(est.carbo), outraGord: x(est.gordura), fonte: "texto", ...faltando(est.faltou) } : { outra: vezes + t.slice(0, 120), semKcal: true };
   }
-  const outra = E.itens.map((x) => `${x.qtd === 1 ? "" : `${fmtQ(x.qtd)}× `}${x.nome}`).join(" + ").slice(0, 300);
+  const outra = E.itens.map((i) => `${i.qtd * f === 1 ? "" : `${fmtQ(i.qtd * f)}× `}${i.nome}`).join(" + ").slice(0, 300);
   const comKcal = E.itens.filter((x) => x.kcal != null);
   if (!comKcal.length) return { outra, semKcal: true };
-  const soma = (k) => Math.round(comKcal.reduce((s, x) => s + (x[k] || 0) * x.qtd, 0));
-  return { outra, outraKcal: soma("kcal"), outraProt: soma("proteina"), outraCarb: soma("carbo"), outraGord: soma("gordura"), fonte: "tabela", ...faltando(E.itens.flatMap((x) => (x.kcal == null ? [x.nome] : x.faltou || []))),
+  const soma = (k) => x(comKcal.reduce((s, i) => s + (i[k] || 0) * i.qtd, 0));
+  return { outra, outraKcal: soma("kcal"), outraProt: soma("proteina"), outraCarb: soma("carbo"), outraGord: soma("gordura"), fonte: "tabela", ...faltando(E.itens.flatMap((i) => (i.kcal == null ? [i.nome] : i.faltou || []))),
     ...(E.itens.length === 1 ? { porcao: E.itens[0].porcao } : {}) };
 }
+
+const PORCOES = [["0.5", "metade"], ["1", "igual"], ["1.5", "1½"]];
+/** A refeição de outra pessoa que combina com a minha: do mesmo tipo e mais perto no horário (até 2h30 de diferença). */
+export const parDe = (m, delas) => delas.map((x) => ({ x, d: Math.abs(minDe(x.hora) - minDe(m.hora)), outro: x.tipo !== m.tipo }))
+  .filter((y) => y.d <= 150).sort((a, b) => a.outro - b.outro || a.d - b.d)[0]?.x;
+const daqui = () => resumoDia(S.data, S.pessoa).refeicoes.find((x) => x.id === E.id);
+
+/** "Comemos fora": qual refeição e quem estava junto, com a porção de cada um comparada com a de quem anota. */
+function juntos() {
+  const m = daqui();
+  return `<div class="sec"><span>Quem comeu junto?</span></div>${S.plano.pessoas.filter((p) => p.id !== S.pessoa).map((p) => {
+    const par = parDe(m, resumoDia(S.data, p.id).refeicoes), ja = par && parcial(S.data, p.id, par.id)?.outra;
+    const sub = !par ? "sem refeição nesse horário" : ja ? "já tem outra coisa anotada" : p.crianca ? "" : "comparado com você";
+    return `<div class="junto"><span>${esc(p.nome)}${sub ? ` <span class="muted">· ${sub}</span>` : ""}</span>${!par || ja ? "" : `<div class="chips">${(p.crianca ? ACEITE : PORCOES).map(([k, l]) =>
+      `<button class="chip ${E.juntos[p.id] === k ? "on" : ""}" data-act="outra-junto" data-p="${esc(p.id)}" data-v="${k}" aria-pressed="${E.juntos[p.id] === k}" aria-label="${esc(p.nome)}: ${l}">${l}</button>`).join("")}</div>`}</div>`;
+  }).join("")}`;
+}
+const qualRefeicao = () => (E.refs.length < 2 ? "" : `<div class="chips" style="margin-bottom:.75rem">${E.refs.map((m) =>
+  `<button class="chip ${E.id === m.id ? "on" : ""}" data-act="outra-ref" data-m="${esc(m.id)}" aria-pressed="${E.id === m.id}">${esc(m.nome)}</button>`).join("")}</div>`);
 
 /** O que já foi adicionado, cada um com a sua quantidade. */
 const carrinho = () => (E.itens.length ? `<div class="sec" style="margin-top:.75rem"><span>Você comeu</span><span>quantidade</span></div><div class="rows">${E.itens.map((x, i) => `<div class="row">
@@ -133,10 +157,12 @@ function corpo() {
       `<button class="chip ${E.tipo === k ? "on" : ""}" data-act="outra-tipo" data-v="${k}" aria-pressed="${E.tipo === k}">${v.rotulo}</button>`).join("")}</div>
     <div class="sec"><span>Tamanho</span></div><div class="chips">${TAMANHOS.map(([k, l]) =>
       `<button class="chip ${E.tam === k ? "on" : ""}" data-act="outra-tam" data-v="${k}" aria-pressed="${E.tam === k}">${l}</button>`).join("")}</div>`;
-  return `<small class="muted">${esc(E.nome)} · ${E.tambem ? "além desta refeição" : "no lugar desta refeição"}</small><h2 class="h2">${E.tambem ? "Comi também" : "Comi outra coisa"}</h2>
+  return `<small class="muted">${esc(E.nome)} · ${E.tambem ? "além desta refeição" : "no lugar desta refeição"}</small><h2 class="h2">${E.tambem ? "Comi também" : E.refs ? "Comemos fora" : "Comi outra coisa"}</h2>
+    ${E.refs ? qualRefeicao() : ""}
     <div class="chips" role="tablist">${[["buscar", "Buscar"], ["estimar", "Estimar"]].map(([k, l]) =>
       `<button class="chip ${E.modo === k ? "on" : ""}" role="tab" aria-selected="${E.modo === k}" data-act="outra-modo" data-modo="${k}">${l}</button>`).join("")}</div>
     <div style="margin-top:.75rem">${E.modo === "estimar" ? estimar : busca}</div>
+    ${E.refs ? juntos() : ""}
     <p class="muted" style="margin-top:1rem">Valores aproximados — a Mesa marca como estimativa e o Claude ajusta quando analisar.</p>
     <p class="outra-resumo" aria-live="polite">${resumo}</p>
     <div class="foot"><button class="btn" data-act="outra-fechar">Cancelar</button><button class="btn cta" data-act="outra-salvar" ${e ? "" : "disabled"}>Registrar</button></div>`;
@@ -150,11 +176,12 @@ function repintar() {
   if (t) d.append(t);
 }
 
-export function abrirOutra(id, tambem = false) {
+/** `refs` (só em "Comemos fora") = as refeições do dia que dá para escolher. */
+export function abrirOutra(id, tambem = false, refs = null) {
   const m = resumoDia(S.data, S.pessoa).refeicoes.find((x) => x.id === id);
-  if (!m || S.plano.pessoas.find((x) => x.id === S.pessoa)?.crianca) return; // criança não conta caloria
+  if (!m || ehCrianca(S.pessoa)) return; // criança não conta caloria
   if (futuro(S.data)) return toast(AVISO_FUTURO);
-  const este = (E = { id, nome: m.nome, tambem, modo: "buscar", termo: "", itens: [], tipo: null, tam: null });
+  const este = (E = { id, nome: m.nome, tambem, refs, juntos: {}, modo: "buscar", termo: "", itens: [], tipo: null, tam: null });
   abrirFolha(corpo(), { aoFechar: () => { if (E === este) E = null; rerender(); } }); // abre na hora; a lista chega depois
   document.querySelector("dialog.folha [name=busca]")?.focus();
   if (!tabela) carregarTabela().then(() => { if (E === este) atualizarLista(); });
@@ -195,20 +222,27 @@ export const acts = {
   "outra-mais": (b) => { const x = E.itens[+b.dataset.i]; x.qtd = Math.min(20, x.qtd + 0.5); repintar(); },
   "outra-menos": (b) => { const x = E.itens[+b.dataset.i]; x.qtd = Math.max(0.5, x.qtd - 0.5); repintar(); },
   "outra-tirar": (b) => { E.itens.splice(+b.dataset.i, 1); repintar(); },
+  "outra-ref": (b) => { E.id = b.dataset.m; E.nome = daqui().nome; E.juntos = {}; repintar(); },
+  "outra-junto": (b) => { const { p, v } = b.dataset; E.juntos[p] = E.juntos[p] === v ? null : v; repintar(); },
   "outra-tipo": (b) => { E.tipo = b.dataset.v; repintar(); },
   "outra-tam": (b) => { E.tam = b.dataset.v; repintar(); },
   "outra-fechar": () => fecharFolha(),
   "outra-salvar": () => {
-    const e = escolha();
-    const m = resumoDia(S.data, S.pessoa).refeicoes.find((x) => x.id === E.id);
+    const e = escolha(), m = daqui();
     if (!e || !m) return;
-    const { data, pessoa } = S;
-    const antes = foto(data, pessoa, m.id);
-    const { semKcal, ...resto } = e;
+    const { data, pessoa } = S, antes = [];
     // só o nome (sem kcal) fica marcado "semKcal" — o Claude não lê como zero exato
-    const novo = { fora: m.itens.map((it) => it.nome), ...resto, outraKcal: resto.outraKcal || 0, ...(semKcal ? { semKcal: true } : { estimativa: true }) };
-    salvarParte(data, pessoa, m, E.tambem ? somarTambem(parcial(data, pessoa, m.id), novo) : novo);
+    const registro = (ref, { semKcal, ...resto }) => ({ fora: ref.itens.map((it) => it.nome), ...resto, outraKcal: resto.outraKcal || 0, ...(semKcal ? { semKcal: true } : { estimativa: true }) });
+    const gravar = (pid, ref, p) => { antes.push([pid, ref.id, foto(data, pid, ref.id)]); salvarParte(data, pid, ref, p); };
+    const novo = registro(m, e);
+    gravar(pessoa, m, E.tambem ? somarTambem(parcial(data, pessoa, m.id), novo) : novo);
+    for (const [pid, v] of Object.entries(E.juntos)) {
+      const ref = v && parDe(m, resumoDia(data, pid).refeicoes);
+      if (!ref) continue;
+      if (ehCrianca(pid)) { gravar(pid, ref, registro(ref, { outra: e.outra.replace(/[\d½¼¾]+× /g, ""), semKcal: true })); log.set("aceite", data, pid, ref.id, v); } // sem caloria nem quantidade: só como comeu
+      else gravar(pid, ref, registro(ref, escolha(Number(v))));
+    }
     fecharFolha();
-    toast(`Anotado: ${e.outra}`, () => restaurar(data, pessoa, m.id, antes));
+    toast(`Anotado${antes.length > 1 ? ` para ${antes.length}` : ""}: ${e.outra}`, () => antes.forEach(([pid, id, x]) => restaurar(data, pid, id, x)));
   },
 };

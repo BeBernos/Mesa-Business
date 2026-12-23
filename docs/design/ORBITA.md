@@ -97,7 +97,10 @@ Duas famílias, as duas embutidas no app (`/fonts`):
 | **Resposta ao aviso** (`.aviso-respostas`) | Ao tocar numa notificação | Folha com o texto do aviso e um botão por resposta, largura toda, um embaixo do outro; o primeiro com o gradiente. Aparece até por cima da tela de entrada. |
 | **Avisos do dia** (`.aviso-dia`) | Hoje | Cartões de vidro; `.alerta` com borda quente; `.medico` para sinais que pedem consulta. |
 | **Trava da marcação** (`.aviso-dia.trava`) | Hoje (só no celular da Marina) | Cadeado + o que falta marcar (dela e do Theo), com **Comi** e **Pulei** em cada linha; embaixo, quantos dias faltam para soltar. |
-| **Botão flutuante** (`.fab`) | Hoje | O "+" para anotar sintoma, água ou efeito. |
+| **O dia num toque** (`.toque`) | Hoje (só no celular da Marina) | À noite, ou no dia seguinte se ficou para trás: uma linha por pessoa, com **Segui**, **Em parte** e **Fugi**; para o Theo, as três carinhas do urso. |
+| **Comemos fora** (`.junto`) | Hoje → "+" | A folha de "Comi outra coisa" com a refeição em chips no topo e, embaixo, uma linha por pessoa: metade, igual ou 1½; para o Theo, como ele comeu. |
+| **Peso** (`.peso-linha`) | Diário | A média de 7 dias em linha cheia, as pesagens em linha fraca, e a tendência por semana em texto. Sem cor de "bom" ou "ruim". |
+| **Botão flutuante** (`.fab`) | Hoje | O "+" para anotar sintoma, água, efeito ou uma refeição fora. |
 | **Modo cozinha** (`.cozinha`) | Preparo | Letra grande, um passo por vez, cronômetros, tela sempre acesa. |
 | **Entrada** (`.entrada`) | Abrir / destravar | O prato se desenha, os três pontos entram, e o botão da digital pulsa — a digital só é pedida no toque. |
 

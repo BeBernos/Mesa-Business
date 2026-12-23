@@ -94,7 +94,9 @@ O app confere tudo antes de publicar. Se algo estiver errado, ele mostra a lista
 > 3. A soma do dia de cada pessoa está a ±5% da meta do tipo de dia.
 > 4. Todo nome de item aparece em `compras.categorias`.
 > 5. Carnes (Açougue): a família compra só na Swift da região do CEP 01000-000, que vende por peça ou em pacotes (500 g, 1 kg), não por grama. Some a carne da semana e feche em embalagens inteiras (quantos pacotes e de quanto), com cortes e porções que aproveitem o pacote aberto.
-> 6. O JSON abre sem erro com `json.loads`.
+> 6. Uma saída por semana já planejada para a família, num almoço ou jantar de sexta a domingo (salvo se o pedido disser outra coisa): a refeição da saída tem `titulo` "Saída em família", os itens do que pedir com a porção de cada um (ex.: pizza, 2 fatias, e salada) e uma `nota` curta de como escolher. As kcal da saída entram na conta do dia.
+> 7. Item que a pessoa tirou das refeições 3 vezes ou mais, em um terço das vezes ou mais (no conector, `itensTirados`), não volta: sai ou é trocado por outro que cumpra o mesmo papel, com a soma do dia refeita.
+> 8. O JSON abre sem erro com `json.loads`.
 >
 > Ao final, mostre um resumo: dias, refeições por pessoa e médias de kcal/proteína contra a meta.
 

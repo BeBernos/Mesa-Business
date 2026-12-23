@@ -3,6 +3,7 @@
 import { S } from "../../js/state.js";
 import { normalizarPlano, extrairJson, ddmm, totais, metaDoDia, DIAS_SEMANA, diaSemana } from "../../js/plan.js";
 import { api } from "../../js/sync.js";
+import { outrosTrocam } from "../../js/aparelho.js";
 import { esc, icon, fmt, abrirFolha, fecharFolha, toast } from "../ui.js";
 
 let pendente = null;
@@ -17,6 +18,9 @@ const inicio = () => `<h2 class="h2">Plano novo do mês</h2>
 
 export function abrirAtualizar(texto) {
   pendente = null;
+  const donos = outrosTrocam();
+  if (donos) return abrirFolha(`<h2 class="h2">Quem troca o plano é ${esc(donos)}</h2><p class="muted">Assim ninguém troca o cardápio da família sem querer. Para trocar por este celular, ligue <b>Eu atualizo o plano</b> em Ajustes → Notificações.</p>
+    <div class="foot"><button class="btn" data-act="mais-fechar">Entendi</button></div>`);
   abrirFolha(inicio());
   if (texto) analisar(texto);
 }

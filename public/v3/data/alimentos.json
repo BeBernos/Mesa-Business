@@ -1,5 +1,5 @@
 {
-  "aviso": "Valores aproximados por porção (base TACO/Unicamp e informações públicas das redes). Servem para estimar, não para contar ao grama. Carbo e gordura em gramas: a gordura é estimada e o carbo é o que sobra das kcal.",
+  "aviso": "Valores aproximados por porção (base TACO/Unicamp e informações públicas das redes; Outback e Applebee's pelo cardápio dos Estados Unidos). Servem para estimar, não para contar ao grama. Carbo e gordura em gramas: a gordura é estimada e o carbo é o que sobra das kcal.",
   "campos": ["nome", "porcao", "kcal", "proteina", "carbo", "gordura", "grupo"],
   "itens": [
     ["Big Mac", "1 sanduíche", 504, 25, 40, 27, "rede"],
@@ -395,6 +395,33 @@
     ["Tostines", "1 porção (30 g)", 140, 2, 22, 5, "doce"],
     ["Calipso", "1 porção (30 g)", 150, 2, 18, 8, "doce"],
     ["Rosquinha Mabel", "1 porção (30 g)", 140, 2, 22, 5, "doce"],
-    ["Recheado Vitarella", "1 porção (30 g)", 145, 2, 21, 6, "doce"]
+    ["Recheado Vitarella", "1 porção (30 g)", 145, 2, 21, 6, "doce"],
+    ["Bloomin' Onion (Outback)", "¼ da cebola", 480, 4, 33, 38, "rede"],
+    ["Pão com manteiga (Outback)", "1 pão", 360, 10, 51, 13, "rede"],
+    ["Batata com queijo e bacon Aussie Cheese Fries (Outback)", "¼ da porção", 715, 20, 52, 50, "rede"],
+    ["Quesadilla de frango Alice Springs (Outback)", "½ porção", 570, 24, 28, 43, "rede"],
+    ["Asinhas de frango Kookaburra Wings (Outback)", "5 unidades", 910, 44, 13, 78, "rede"],
+    ["Costela Ribs on the Barbie (Outback)", "½ costela", 720, 47, 30, 57, "rede"],
+    ["Filé Sirloin, só a carne (Outback)", "1 filé (225 g)", 400, 47, 3, 22, "rede"],
+    ["Frango Alice Springs Chicken (Outback)", "1 prato, sem acompanhamento", 890, 79, 17, 61, "rede"],
+    ["Hambúrguer Bloomin' Burger (Outback)", "1 sanduíche", 1440, 61, 63, 108, "rede"],
+    ["Hambúrguer Outbacker Burger (Outback)", "1 sanduíche", 870, 58, 45, 49, "rede"],
+    ["Batata frita Aussie Fries (Outback)", "1 porção", 500, 7, 67, 23, "rede"],
+    ["Batata assada recheada (Outback)", "1 batata", 340, 9, 47, 14, "rede"],
+    ["Salada Caesar pequena (Outback)", "1 acompanhamento", 240, 5, 13, 19, "rede"],
+    ["Chocolate Thunder from Down Under (Outback)", "½ sobremesa", 435, 5, 41, 30, "rede"],
+    ["Cheesecake com calda (Outback)", "½ fatia", 520, 8, 49, 32, "rede"],
+    ["Costela Baby Back Ribs (Applebee's)", "½ costela", 760, 44, 53, 42, "rede"],
+    ["Quesadilla de frango (Applebee's)", "½ porção", 580, 24, 37, 37, "rede"],
+    ["Hambúrguer Quesadilla Burger (Applebee's)", "1 sanduíche", 1580, 70, 95, 103, "rede"],
+    ["Hambúrguer Classic Cheeseburger (Applebee's)", "1 sanduíche", 1220, 50, 95, 72, "rede"],
+    ["Hambúrguer Whisky Bacon (Applebee's)", "1 sanduíche", 1590, 63, 119, 97, "rede"],
+    ["Frango com camarão Bourbon Street (Applebee's)", "1 prato", 800, 56, 47, 44, "rede"],
+    ["Frango Fiesta Lime Chicken (Applebee's)", "1 prato", 1190, 61, 98, 62, "rede"],
+    ["Salada Oriental com frango crocante (Applebee's)", "1 prato", 1560, 40, 118, 105, "rede"],
+    ["Salada Caesar com frango grelhado (Applebee's)", "1 prato", 950, 57, 56, 57, "rede"],
+    ["Batata frita (Applebee's)", "1 acompanhamento", 400, 6, 53, 18, "rede"],
+    ["Anéis de cebola (Applebee's)", "1 acompanhamento", 560, 7, 66, 30, "rede"],
+    ["Chocolate ao leite Lugano (Gramado)", "1 pedaço (25 g)", 135, 2, 14, 8, "rede"]
   ]
 }
