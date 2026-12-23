@@ -1,10 +1,10 @@
 // Preparo do dia e modo cozinha (letra grande, tela sempre acesa, temporizador nos passos que falam em minutos).
-import { S, resumoDia, cor } from "../../js/state.js";
+import { S, resumoDia, cor, diaAberto } from "../../js/state.js";
 import { fmtQtd, DIAS_LONGOS, diaSemana } from "../../js/plan.js";
 import { passo, alternarTimer, buzz } from "../../js/ui.js";
 import { esc, icon, abrirFolha, fecharFolha } from "../ui.js";
 
-const diaDoPlano = () => S.plano.dias.find((x) => x.data === S.data);
+const diaDoPlano = () => diaAberto(S.data);
 
 export function abrirPreparo() {
   const d = diaDoPlano();

@@ -377,6 +377,7 @@ textarea.input { resize: vertical; font: inherit; margin-top: .5rem; }
 .bola { display: inline-block; width: .75rem; height: .75rem; border-radius: 50%; border: 1.5px solid var(--fg3); position: relative; }
 .bola.comi { background: var(--ac); border-color: var(--ac); }
 .bola.pulei { border-color: var(--kcal2); }
+.bola.pulo { border-color: var(--fg3); background: linear-gradient(var(--fg3), var(--fg3)) center / 60% 1.5px no-repeat; }
 .bola.vem { opacity: .45; }
 .bola.troca::after { content: ""; position: absolute; right: -3px; top: -3px; width: 5px; height: 5px; border-radius: 50%; background: var(--fat); }
 .agua-g { font: 400 .72rem var(--num); color: var(--fg3); }

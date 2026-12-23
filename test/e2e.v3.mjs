@@ -155,6 +155,11 @@ const semKcal = await p.evaluate(async (d) => {
   return { n, v };
 }, hoje);
 ok(semKcal.n === 1 && semKcal.v.outraKcal === 608 && !semKcal.v.semKcal && semKcal.v.fonte === "texto", "registro antigo sem kcal ganha a estimativa pelo texto (bife à parmegiana + arroz)");
+const mista = await p.evaluate(async () => {
+  const { somarTambem } = await import("/v3/views/outra.js");
+  return somarTambem({ fora: [], outra: "Prato do restaurante", outraKcal: 0, semKcal: true }, { fora: [], outra: "Café", outraKcal: 90, estimativa: true });
+});
+ok(mista.outraKcal === 90 && mista.faltaKcal?.join() === "Prato do restaurante" && !mista.semKcal, "somar uma comida sem caloria a uma com caloria avisa que o total está incompleto");
 // comi também: soma por cima do que já estava (aqui, da outra coisa) e, numa refeição limpa, mantém a refeição inteira
 await p.click(".tl [data-act=ficha] >> nth=0");
 await p.click("dialog.folha [data-act=tambem]");
@@ -335,6 +340,7 @@ ok(!/Febre \(forte\)/.test(await p.textContent("#app")), "sinal de alerta sem in
 // cadastro do tratamento nos Ajustes → cartão e dose na Hoje
 await p.evaluate(() => { location.hash = "ajustes"; });
 await p.click("[data-act=aj-sec][data-s=tratamento]");
+ok(await p.isChecked("[data-intestino=rafael]"), "Ajustes: acompanhar o intestino vem ligado para adulto");
 await p.click("[data-act=trat-novo]");
 await p.fill("[data-trat] [name=nome]", "Berberina + alicina");
 await p.fill("[data-trat] [name=dose0]", "Berberina");
@@ -663,6 +669,25 @@ ok((await visiveis()) === 3 && !(await p3.isVisible(".aviso-dia.trava")), "trava
 await p3.click(".who [data-p=rafael]");
 await pausa(400);
 ok(!(await p3.isVisible(".aviso-dia.trava")), "trava da marcação: não vale para o Rafael");
+// plano novo não zera a sequência: 8 dias marcados num plano que já acabou soltam a trava
+const refs7 = await p3.evaluate(async ([pl, hj]) => {
+  const h = { "content-type": "application/json" }, menos = (n) => new Date(Date.parse(`${hj}T12:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
+  const velho = { ...pl, titulo: "Plano anterior", inicio: menos(8), fim: menos(1), testes: [], dias: Array.from({ length: 8 }, (_, i) => ({ ...pl.dias[0], data: menos(8 - i) })) };
+  const post = (b) => fetch("/api/plan", { method: "POST", headers: h, body: JSON.stringify({ plano: b, deviceId: "e2e-v3-marina" }) }).then((r) => r.json());
+  const { id } = await post(velho); await post(pl);
+  const { normalizarPlano } = await import("/js/plan.js");
+  const { plano } = normalizarPlano(await (await fetch(`/api/plan/${id}`)).text());
+  const ops = plano.dias.flatMap((d) => ["marina", "theo"].flatMap((pid) => (d.refeicoes[pid] || []).map((m) => ({ kind: "eaten", day: d.data, person: pid, k: m.id, v: "1" }))));
+  await fetch("/api/log", { method: "POST", headers: h, body: JSON.stringify({ ops }) });
+  return ops.length;
+}, [plano, hoje]);
+await p3.goto(base + "/v3/#hoje"); await p3.reload();
+await p3.waitForSelector("text=Trava solta", { timeout: 15000 });
+ok(refs7 > 0, "trava da marcação: 7 dias marcados no plano anterior soltam a trava no plano novo");
+await p3.evaluate(() => { location.hash = "diario"; });
+await p3.click("[data-act=analise-periodo][data-v=mes]"); await pausa(300);
+ok(/7\/|[1-9]\/\d+ refeições/.test(await p3.textContent(".diario")), "Diário: os dias do plano anterior continuam com as refeições");
+await p3.screenshot({ path: `${SHOTS}/v3-91-diario-plano-anterior.png`, fullPage: true });
 await ctx3.close();
 
 // ---------- subir plano pelo app (arquivo) ----------

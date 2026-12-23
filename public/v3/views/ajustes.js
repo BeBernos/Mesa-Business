@@ -1,12 +1,12 @@
 // Ajustes: menu por assunto (com o resumo em cada linha) e uma página por assunto — este celular, notificações,
 // lembretes, água, tratamento, plano do mês, Claude, família e treino, segurança e app.
-import { S, rerender, hoje } from "../../js/state.js";
+import { S, rerender, hoje, acompanhaIntestino } from "../../js/state.js";
 import { REFEICOES, diaDoTratamento } from "../../js/tratamento.js";
 import { DIAS_SEMANA, DIAS_LONGOS, ddmm } from "../../js/plan.js";
 import { tratamentoDe, guardarTrat } from "./mais.js";
 import { icon, esc, topo, abrirFolha, fecharFolha, toast } from "../ui.js";
 import { VERSAO, NOVIDADES, novasDesde } from "../../js/views/novidades.js";
-import { LS, api } from "../../js/sync.js";
+import { LS, api, log } from "../../js/sync.js";
 import { putDevice, permissao, ativarPush, proximosAvisos, testarAviso, aparelhosDaFamilia, enderecoClaude, sair, PRESETS } from "../../js/aparelho.js";
 import { temDigital, digitalDisponivel, cadastrarDigital, removerDigital } from "../../js/views/bloqueio.js";
 
@@ -72,6 +72,12 @@ addEventListener("change", async (e) => {
   try { cfgAgua.set(form.dataset.p, await api(`/api/agua-cfg/${encodeURIComponent(form.dataset.p)}`, { method: "PUT", body: JSON.stringify(corpo) })); }
   catch (err) { toast("Não consegui salvar (sem internet?)"); }
   rerender();
+});
+
+// ---------- acompanhar o intestino (Bristol e sintomas no fechamento do dia) — por pessoa ----------
+addEventListener("change", (e) => {
+  const pid = e.target.dataset?.intestino;
+  if (pid) log.set("cfg", "2000-01-01", pid, "intestino", e.target.checked ? "1" : "0");
 });
 
 // ---------- tratamento (ex.: berberina + alicina) — por pessoa ----------
@@ -150,7 +156,11 @@ const PAGINAS = {
     <div class="sec" style="margin-top:1rem"><span>Sugestões</span></div>
     <div class="chips">${PRESETS.filter((p) => !(c.reminders || []).some((r) => r.text === p.text)).map((p) => `<button class="chip" data-act="aj-preset" data-i="${PRESETS.indexOf(p)}">+ ${esc(p.text)}</button>`).join("")}</div>`,
   agua: () => secaoAgua(),
-  tratamento: () => secaoTratamento(),
+  tratamento: () => {
+    const p = pessoas().find((x) => x.id === S.pessoa);
+    return `${p && !p.crianca ? `<div class="rows" style="margin-bottom:.75rem"><label class="row"><span class="grow"><div>Acompanhar o intestino</div><div class="sub">Ao fechar o dia, a Mesa pergunta a ${esc(p.nome)} o Bristol e os sintomas de 0 a 3</div></span>
+      <input type="checkbox" data-intestino="${esc(p.id)}" ${acompanhaIntestino(p.id) ? "checked" : ""} aria-label="Acompanhar o intestino"></label></div>` : ""}${secaoTratamento()}`;
+  },
   plano: () => {
     const hist = S.meta?.history || [], atual = S.planoInfo;
     return `<div class="glass card">${atual ? `<b>${esc(atual.title)}</b><div class="muted">${ddmm(atual.from)} a ${ddmm(atual.to)}${atual.uploadedAt ? ` · enviado ${new Date(atual.uploadedAt).toLocaleDateString("pt-BR")}` : ""}${atual.by ? ` por ${esc(atual.by)}` : ""}</div>` : `<div class="muted">Nenhum plano ainda.</div>`}
@@ -211,7 +221,7 @@ const SECOES = [
   { id: "avisos", ic: "bell", t: "Notificações", r: (c) => { const p = permissao(); return p === "unsupported" || p === "denied" ? "Bloqueadas neste celular" : !c.hasPush ? "Desativadas" : `Ativas · ${Number(c.lead) ? `${c.lead} min antes` : "na hora"}`; } },
   { id: "lembretes", ic: "clock", t: "Lembretes", r: (c) => { const n = (c.reminders || []).length; return n ? `${n} lembrete${n > 1 ? "s" : ""}` : "Nenhum ainda"; } },
   { id: "agua", ic: "droplet", t: "Água", r: () => "Lembrete de água e horários" },
-  { id: "tratamento", ic: "pill", t: "Tratamento", r: () => tratamentoDe(S.pessoa)?.nome || "Nenhum cadastrado" },
+  { id: "tratamento", ic: "pill", t: "Intestino e tratamento", r: () => tratamentoDe(S.pessoa)?.nome || "Nenhum tratamento cadastrado" },
   { grupo: true },
   { id: "plano", ic: "calendar-days", t: "Plano do mês", r: () => (S.planoInfo ? `${S.planoInfo.title} · até ${ddmm(S.planoInfo.to)}` : "Nenhum plano ainda") },
   { id: "claude", ic: "sparkles", t: "Claude", r: () => "Conector para montar o plano e analisar" },

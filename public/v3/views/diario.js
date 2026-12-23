@@ -1,6 +1,6 @@
 // Diário (spec §7.4–7.6): fechar o dia e a semana, os dias recentes, sintomas por semana (com o tratamento ao fundo),
 // as análises do Claude e o "Pedir análise" (link do claude.ai com o pedido escrito; sem conector, copiar e colar).
-import { S, rerender, hoje, resumoDia, pesoRecente, agoraMin } from "../../js/state.js";
+import { S, rerender, hoje, resumoDia, diaAberto, marcada, acompanhaIntestino, pesoRecente, agoraMin, minDe } from "../../js/state.js";
 import { log, api, LS } from "../../js/sync.js";
 import { md } from "../../js/ui.js";
 import { lerDia, notaSintomasDia, mediasPorSemana, piorouTresSemanas, segundaDe, semanaParaFechar, periodosDeAnalise, pedidoDeAnalise, linkClaude, HUMORES, FOMES } from "../../js/diario.js";
@@ -68,11 +68,12 @@ export async function avisarAnalise() {
 
 // ---------- dados dos dias ----------
 function dia(d, pid) {
-  const r = S.plano.dias.some((x) => x.data === d) ? resumoDia(d, pid) : null;
+  const r = diaAberto(d) ? resumoDia(d, pid) : null;
   const feitas = r ? r.refeicoes.filter((m) => log.get("eaten", d, pid, m.id)).length : null;
   return {
     data: d, fechamento: log.get("day", d, pid) ? lerDia(log.get("day", d, pid).v) : null,
-    feitas, total: r ? r.refeicoes.length : null, kcal: r?.feito.kcal ?? null, prot: r?.feito.proteina ?? null, metaKcal: r?.meta.kcal ?? null,
+    // na adesão, o dia de hoje só conta as refeições que já passaram (ou já foram marcadas)
+    feitas, total: r ? r.refeicoes.length : null, devidas: r ? r.refeicoes.filter((m) => d < hoje() || minDe(m.hora) <= agoraMin() || marcada(d, pid, m.id)).length : 0, kcal: r?.feito.kcal ?? null, prot: r?.feito.proteina ?? null, metaKcal: r?.meta.kcal ?? null, incompleto: !!r?.incompleto.length,
     agua: Number(log.get("water", d, pid)?.v || 0),
     sintomas: log.all("symptom", (x) => x.day === d && x.person === pid).map((x) => lerSintoma(x.v)),
   };
@@ -106,21 +107,22 @@ function resumoSemana(pid, { de: seg, ate: dom } = semanaAFechar(pid)) {
   const comPlano = ds.filter((d) => d.total);
   const soma = (k) => comPlano.reduce((a, d) => a + (d[k] || 0), 0);
   const media = (k) => (comPlano.length ? Math.round(soma(k) / comPlano.length) : null);
-  const fechados = ds.filter((d) => d.fechamento);
+  const metas = comPlano.filter((d) => d.metaKcal);
+  const fechados = ds.filter((d) => d.fechamento?.perguntou);
   return {
     de: seg, ate: dom, dias: ds.length,
-    adesao: soma("total") ? Math.round((soma("feitas") / soma("total")) * 100) : null,
+    adesao: soma("devidas") ? Math.round((soma("feitas") / soma("devidas")) * 100) : null,
     // criança não conta caloria (a Mesa só anota se comeu bem, pouco ou recusou)
-    ...(S.plano?.pessoas.find((x) => x.id === pid)?.crianca ? { kcal: null, prot: null, metaKcal: null } : { kcal: media("kcal"), prot: media("prot"), metaKcal: comPlano[0]?.metaKcal ?? null }),
+    ...(S.plano?.pessoas.find((x) => x.id === pid)?.crianca ? { kcal: null, prot: null, metaKcal: null } : { kcal: media("kcal"), prot: media("prot"), metaKcal: metas.length ? Math.round(soma("metaKcal") / metas.length) : null }),
     agua: ds.length ? Math.round(ds.reduce((a, d) => a + d.agua, 0) / ds.length) : 0,
     peso: pesoRecente(pid), sintomas: fechados.length ? Math.round((fechados.reduce((a, d) => a + notaSintomasDia(d.fechamento), 0) / fechados.length) * 10) / 10 : null,
-    anotados: ds.reduce((a, d) => a + d.sintomas.length, 0),
+    anotados: ds.reduce((a, d) => a + d.sintomas.length, 0), incompletos: ds.filter((d) => d.incompleto).length,
   };
 }
 function textoResumo(s) {
-  return [s.adesao != null ? `adesão ${s.adesao}%` : null, s.kcal != null ? `${fmt(s.kcal)} kcal/dia${s.metaKcal ? ` (meta ${fmt(s.metaKcal)})` : ""}` : null,
+  return [s.adesao != null ? `adesão ${s.adesao}%` : null, s.kcal != null ? `${fmt(s.kcal)} kcal/dia${s.metaKcal ? ` (meta ${fmt(s.metaKcal)})` : ""}${s.incompletos ? `, com caloria faltando em ${s.incompletos} dia${s.incompletos > 1 ? "s" : ""}` : ""}` : null,
     s.prot != null ? `${fmt(s.prot)} g de proteína/dia` : null, `água ${litros(s.agua)} L/dia`, s.peso ? `peso ${String(s.peso).replace(".", ",")} kg` : null,
-    s.sintomas != null ? `sintomas ${String(s.sintomas).replace(".", ",")} de 15 (média dos dias fechados)` : `${s.anotados} sintoma(s) anotado(s)`].filter(Boolean).join(" · ");
+    s.sintomas != null ? `sintomas ${String(s.sintomas).replace(".", ",")} de 15 (média dos dias fechados)` : s.anotados ? `${s.anotados} sintoma(s) anotado(s)` : "sintomas: não perguntado"].filter(Boolean).join(" · ");
 }
 function relatorioDe(pid, per) {
   const p = S.plano.pessoas.find((x) => x.id === pid), s = resumoSemana(pid, per);
@@ -188,9 +190,10 @@ const cap = (t) => t.replace(/^./, (c) => c.toUpperCase());
 // ---------- folhas: fechar o dia e a semana, colar resposta ----------
 let FD = null;
 function pintar(html) { const d = document.querySelector("dialog.folha[open]"); if (!d) return; const t = d.querySelector("#toast"); d.innerHTML = html; if (t) d.append(t); }
+/** Bristol e sintomas entram no fechamento de quem acompanha o intestino (Ajustes → Intestino e tratamento) ou está em tratamento. */
+const perguntaIntestino = () => acompanhaIntestino(FD.pessoa) || !!tratamentoAtivo(FD.pessoa, FD.data);
 function folhaDia() {
-  const kid = !!pessoa().crianca;
-  const comSintomas = !kid && (!!tratamentoAtivo(FD.pessoa, FD.data) || log.all("symptom", (x) => x.person === FD.pessoa && x.day >= somaDias(FD.data, -14) && x.day <= FD.data).length > 0);
+  const kid = !!pessoa().crianca, comSintomas = perguntaIntestino();
   const chips = (act, opcoes, atual, extra = "") => `<div class="chips">${opcoes.map(([v, l]) => `<button class="chip ${String(atual) === String(v) ? "on" : ""}" data-act="${act}" data-v="${v}" ${extra} aria-pressed="${String(atual) === String(v)}">${l}</button>`).join("")}</div>`;
   return `<small class="muted">${ddmm(FD.data)} · ${esc(pessoa().nome)}</small><h2 class="h2">Como foi o dia?</h2>
     <div class="sec"><span>Humor</span></div>${chips("dia-humor", Object.entries(HUMORES).map(([k, e]) => [k, `${e} ${k === "bem" ? "bem" : k === "mal" ? "mal" : "mais ou menos"}`]), FD.humor)}
@@ -231,7 +234,7 @@ export const acts = {
     const { data, pessoa: pid } = FD;
     const antes = log.get("day", data, pid)?.v;
     const sintomas = Object.fromEntries(Object.entries(FD.sintomas).filter(([, n]) => n > 0));
-    log.set("day", data, pid, "", JSON.stringify(lerDia({ ...FD, sintomas })));
+    log.set("day", data, pid, "", JSON.stringify(lerDia({ ...FD, sintomas, perguntou: perguntaIntestino() })));
     fecharFolha();
     toast("Dia fechado", () => (antes == null ? log.del("day", data, pid) : log.set("day", data, pid, "", antes)));
   },
@@ -265,5 +268,5 @@ export const acts = {
   "ler-analise": (b) => abrirAnalise(b.dataset.dono || S.pessoa, b.dataset.id),
   "analise-periodo": (b) => { periodoEscolhido = b.dataset.v; rerender(); },
   "analise-quem": (b) => { quemEscolhido = { pid: S.pessoa, id: b.dataset.v }; rerender(); },
-  "ir-dia": (b) => { if (S.plano.dias.some((x) => x.data === b.dataset.d)) { S.data = b.dataset.d; location.hash = "hoje"; } },
+  "ir-dia": (b) => { if (diaAberto(b.dataset.d)) { S.data = b.dataset.d; location.hash = "hoje"; } },
 };

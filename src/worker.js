@@ -1,12 +1,13 @@
 import { generateVapid, sendPush, b64u, unb64u } from "./webpush.js";
 import { verificarAssercao, algSuportado, importarChave } from "./webauthn.js";
 import { dueBetween, upcoming, localDate, addDays } from "./schedule.js";
-import { normalizarPlano, agenda, metaAgua, listaDeCompras, totais, metaDoDia, comidaXSintoma, historicoTestes, VEREDITOS, lerAgendaPulse, custoDaLista, semanas, slug } from "../public/js/plan.js";
+import { normalizarPlano, agenda, metaAgua, listaDeCompras, totais, metaDoDia, comidaXSintoma, planoDoDia, historicoTestes, VEREDITOS, lerAgendaPulse, custoDaLista, semanas, slug } from "../public/js/plan.js";
 import { responderMcp, REGRAS, exemploDoFormato } from "./mcp.js";
 import { perguntasDoMomento, HORARIOS } from "./proativo.js";
 import { avisoDeAgua, cfgAgua } from "./agua.js";
 import { cfgTratamento, dosesDoDia } from "../public/js/tratamento.js";
-import { lerDia } from "../public/js/diario.js";
+import { DONA } from "../public/js/trava.js";
+import { lerDia, sintomaDoFechamento } from "../public/js/diario.js";
 
 // Chaves no KV:
 //   meta          { history: [{ id, title, from, to, uploadedAt, by, method }] }  (mais novo primeiro)
@@ -299,19 +300,25 @@ async function contextoFamilia(env, a = {}) {
   const valor = new Map(results.map((x) => [`${x.kind}|${x.day}|${x.person}|${x.k}`, x.v]));
   const por = (kind) => r.filter((x) => x.kind === kind);
 
-  // adesão pelos planos que cobriram o período (mês passado pode ser de outro plano); cada dia conta uma vez, pelo mais novo
-  const planos = [];
-  for (const h of historico.filter((h) => h.kind === "v2" && h.from <= fim && h.to >= desde)) {
-    const pl = h.id === info?.id ? plano : await lerPlanoBruto(env, h.id).then((b) => b && normalizarPlano(b).plano).catch(() => null);
-    if (pl) planos.push(pl);
+  // cada dia do período pelo plano que valia nele (mês passado, ou antes de um plano novo, é de outro plano)
+  const tz = tzOf(env), abertos = new Map([[info?.id, plano]]), vividos = [];
+  const enviadoEm = new Map(historico.map((h) => [h.uploadedAt || 0, localDate(h.uploadedAt || 0, tz)]));
+  for (let d = desde; d <= fim; d = addDays(d, 1)) {
+    const h = planoDoDia(historico, d, (ms) => enviadoEm.get(ms));
+    if (!h) continue;
+    if (!abertos.has(h.id)) abertos.set(h.id, await lerPlanoBruto(env, h.id).then((b) => b && normalizarPlano(b).plano).catch(() => null));
+    const dia = abertos.get(h.id)?.dias.find((x) => x.data === d);
+    if (dia) vividos.push(dia);
   }
-  const contados = new Set(), adesao = {}, feitosEm = new Set(por("eaten").map((x) => `${x.day}|${x.person}|${x.k}`));
+  const agoraHm = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+  const adesao = {}, feitosEm = new Set(por("eaten").map((x) => `${x.day}|${x.person}|${x.k}`));
   // dia "com registro" = a pessoa anotou qualquer coisa nele (comida, pulei, água, fechamento, sintoma…): separa "não seguiu" de "não abriu o app"
   const comRegistro = new Set(r.filter((x) => REGISTRO_DO_DIA.has(x.kind)).map((x) => `${x.day}|${x.person}`));
-  for (const pl of planos) for (const d of pl.dias) {
-    if (d.data < desde || d.data > fim || d.data < pl.inicio || contados.has(d.data)) continue;
-    contados.add(d.data);
-    for (const [pid, refs] of Object.entries(d.refeicoes)) {
+  const respondidas = new Set([...feitosEm, ...por("skip").map((x) => `${x.day}|${x.person}|${x.k}`)]);
+  for (const d of vividos) {
+    for (const [pid, todas] of Object.entries(d.refeicoes)) {
+      // hoje só conta o que já passou (ou já foi respondido): a refeição que ainda vem não é falta
+      const refs = todas.filter((m) => d.data < hoje || m.hora <= agoraHm || respondidas.has(`${d.data}|${pid}|${m.id}`));
       const a = (adesao[pid] ||= { refeicoesPlanejadas: 0, marcadasComoFeitas: 0, diasDoPlano: 0, diasComRegistro: 0, planejadasNosDiasComRegistro: 0, feitasNosDiasComRegistro: 0 });
       const feitas = refs.filter((m) => feitosEm.has(`${d.data}|${pid}|${m.id}`)).length;
       a.refeicoesPlanejadas += refs.length;
@@ -320,7 +327,6 @@ async function contextoFamilia(env, a = {}) {
       if (comRegistro.has(`${d.data}|${pid}`)) { a.diasComRegistro++; a.planejadasNosDiasComRegistro += refs.length; a.feitasNosDiasComRegistro += feitas; }
     }
   }
-  const tz = tzOf(env);
   for (const [pid, a] of Object.entries(adesao)) {
     const pct = (x, y) => (y ? Math.round((x / y) * 100) : null);
     a.percentual = pct(a.marcadasComoFeitas, a.refeicoesPlanejadas);
@@ -365,10 +371,12 @@ async function contextoFamilia(env, a = {}) {
     aceitacaoCrianca: por("aceite").map((x) => ({ dia: x.day, pessoa: x.person, refeicao: x.k, comeu: x.v })),
     testesPorAlimento: Object.fromEntries((plano?.pessoas || []).map((p) => [p.id, historicoTestes(por("test").filter((x) => x.person === p.id))
       .map((t) => ({ alimento: t.alimento, resultado: VEREDITOS[t.veredito], doses: t.doses.map((d) => `${d.dia}: ${d.v}`) }))])),
-    comidaXSintoma: Object.fromEntries((plano?.pessoas || []).map((p) => [p.id, comidaXSintoma(plano, p.id, (k, dia, id) => valor.get(`${k}|${dia}|${p.id}|${id}`) ?? null,
-      por("symptom").filter((x) => x.person === p.id).map((x) => ({ day: x.day, ...lerJsonSeguro(x.v) })), hoje)])),
+    comidaXSintoma: Object.fromEntries((plano?.pessoas || []).map((p) => [p.id, comidaXSintoma({ dias: vividos }, p.id, (k, dia, id) => valor.get(`${k}|${dia}|${p.id}|${id}`) ?? null,
+      [...por("symptom").filter((x) => x.person === p.id).map((x) => ({ day: x.day, ...lerJsonSeguro(x.v) })),
+        ...por("day").filter((x) => x.person === p.id).map((x) => sintomaDoFechamento(x.day, x.v)).filter(Boolean)], hoje)])),
     adesao,
     comoLerAdesao: "percentual = refeições marcadas ÷ planejadas no período. percentualNosDiasComRegistro conta só os dias em que a pessoa anotou algo: a diferença entre os dois é app esquecido, não dieta furada. marcadasEmLote (3+ em 2 min: o 'comi o resto' das 21h30 ou a trava) e marcadasDepoisDoDia são marcações de memória: valem menos que as feitas na hora.",
+    comoLerSintomas: "fechamentosDoDia: cada sintoma vai de 0 a 3 (soma até 15) e o Bristol de 1 a 7. perguntou=false quer dizer que o app não perguntou naquele dia: não leia como 'sem sintomas'. Ao pedir registro, use essas escalas.",
   };
 }
 
@@ -391,7 +399,7 @@ function ferramentasMcp(env, ctx) {
   };
   return [
     { name: "contexto_da_familia", title: "Contexto da família",
-      description: "Plano atual (pessoas e metas), pesos, feedback diário e semanal, diário de sintomas, resultados de testes (e o resumo por alimento de todos os meses), alimentos que mais aparecem nos dias com sintoma (comidaXSintoma: padrão, não prova), água, aceitação da criança (comeu bem/pouco/recusou), refeições comidas em parte (outra = comeu no lugar; com tambem=true, comeu além da refeição), trocas de opção e adesão. Use antes de montar o plano novo.",
+      description: "Plano atual (pessoas e metas), pesos, feedback diário e semanal, diário de sintomas, resultados de testes (e o resumo por alimento de todos os meses), alimentos que mais aparecem nos dias com sintoma (comidaXSintoma: padrão, não prova), água, aceitação da criança (comeu bem/pouco/recusou), refeições comidas em parte (outra = comeu no lugar; com tambem=true, comeu além da refeição; faltaKcal = comidas que ficaram fora da conta: leia outraKcal como 'pelo menos'), trocas de opção e adesão. Use antes de montar o plano novo.",
       inputSchema: { type: "object", properties: { dias: { type: "integer", description: "Quantos dias para trás analisar (padrão 45)." },
         de: { type: "string", description: "Início do período (AAAA-MM-DD), para analisar uma semana ou mês fechado; usa no lugar de dias." },
         ate: { type: "string", description: "Fim do período (AAAA-MM-DD); padrão hoje." } } },
@@ -498,7 +506,7 @@ ${JSON.stringify(exemploDoFormato())}` },
 // ---------- registro compartilhado (D1): comi, compras, peso, sintomas, testes ----------
 // Uma linha por fato; o celular manda "ops" e puxa o que mudou desde o último "since".
 
-const KINDS = new Set(["eaten", "skip", "shop", "shopx", "weight", "symptom", "test", "trained", "swap", "feedback", "partial", "checkin", "burn", "water", "aceite", "dose", "sideeffect", "day", "week"]);
+const KINDS = new Set(["eaten", "skip", "shop", "shopx", "weight", "symptom", "test", "trained", "swap", "feedback", "partial", "checkin", "burn", "water", "aceite", "dose", "sideeffect", "day", "week", "cfg"]);
 const dbReady = new WeakMap(); // por banco: cria a tabela uma vez por instância do Worker
 function db(env) {
   if (!dbReady.has(env.DB)) {
@@ -858,11 +866,11 @@ async function tick(env, scheduledTime) {
   if (enviar.length) await pushMany(env, enviar, { ttl: 1800, urgency: "high" });
 }
 
-/** Tira os avisos de refeição (e os adiados) que alguém já marcou como "comi" no app. */
+/** Tira os avisos de refeição (e os adiados) que alguém já marcou como "comi" ou "pulei" no app. */
 async function semRefeicoesFeitas(env, targets) {
   const dias = [...new Set(targets.filter((t) => t.payload.eat).map((t) => t.payload.eat.day))];
   if (!dias.length) return targets;
-  const { results } = await (await db(env)).prepare(`SELECT day, person, k FROM log WHERE kind = 'eaten' AND deleted = 0 AND day IN (${dias.map(() => "?").join(",")})`).bind(...dias).all();
+  const { results } = await (await db(env)).prepare(`SELECT day, person, k FROM log WHERE kind IN ('eaten','skip') AND deleted = 0 AND day IN (${dias.map(() => "?").join(",")})`).bind(...dias).all();
   const feitas = new Set(results.map((r) => `${r.day}|${r.person}|${r.k}`));
   return targets.filter(({ payload: { eat } }) => !eat || !feitas.has(`${eat.day}|${eat.person}|${eat.k}`));
 }
@@ -884,13 +892,18 @@ async function perguntas(env, aparelhos, sched, quando) {
     porPessoa.get(pid).push(d);
   }
   const targets = [];
+  const linhasDe = async (pid) => (await (await db(env)).prepare(`SELECT kind, day, k, v FROM log WHERE deleted = 0 AND person = ? AND day >= ?`).bind(pid, addDays(hoje, -7)).all()).results;
+  const refeicoesDe = (pid) => sched.days?.[hoje]?.meals?.[pid] || [];
   for (const [pid, devs] of porPessoa) {
-    const { results } = await (await db(env)).prepare(`SELECT kind, day, k, v FROM log WHERE deleted = 0 AND person = ? AND day >= ?`).bind(pid, addDays(hoje, -7)).all();
+    const results = await linhasDe(pid);
+    // quem marca pelas crianças (a mesma pessoa da trava) responde por elas na pergunta da noite
+    const criancas = pid === DONA && hm === "21:30" ? Object.keys(sched.persons || {}).filter((id) => sched.agua?.[id]?.crianca) : [];
+    const dependentes = await Promise.all(criancas.map(async (id) => ({ pid: id, nome: sched.persons[id], refeicoes: refeicoesDe(id), linhas: await linhasDe(id) })));
     const testes = [addDays(hoje, -1), addDays(hoje, -2)].flatMap((data) => (sched.days?.[data]?.testes || []).filter((t) => !t.pessoa || t.pessoa === pid).map((t) => ({ ...t, data })));
     const chave = `pro:${pid}:${hoje}`;
     const enviados = JSON.parse((await lerChave(env, chave)) || "[]");
     const qs = perguntasDoMomento({
-      hm, dow, hoje, pid, nome: sched.persons?.[pid] || pid, refeicoes: sched.days?.[hoje]?.meals?.[pid] || [], linhas: results, testes,
+      hm, dow, hoje, pid, nome: sched.persons?.[pid] || pid, refeicoes: refeicoesDe(pid), linhas: results, dependentes, testes,
       testesHoje: (sched.days?.[hoje]?.testes || []).filter((t) => !t.pessoa || t.pessoa === pid),
       ultimaSumido: await lerChave(env, `pro:${pid}:sumido`),
     }).filter((q) => !enviados.includes(q.id)).slice(0, Math.max(0, 2 - enviados.length));

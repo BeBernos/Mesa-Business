@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cobertas, pendentes, sequencia, corte, DIAS_PARA_SOLTAR } from "../public/js/trava.js";
-import { somaDias } from "../public/js/plan.js";
+import { somaDias, planoDoDia } from "../public/js/plan.js";
 
 const HOJE = "2026-12-11";
 const P = ["marina", "theo"];
@@ -69,5 +69,25 @@ test("dia sem cardápio não conta nem quebra a sequência", () => {
   const sem = new Set([somaDias(HOJE, -2)]);
   const m = new Set(dias(8).flatMap(tudo));
   assert.equal(sequencia(ctx(m, sem), P, HOJE), 7);
-  assert.equal(sequencia(ctx(new Set(), new Set(dias(40))), P, HOJE), 0); // plano novo: começa travado
+  assert.equal(sequencia(ctx(new Set(), new Set(dias(40))), P, HOJE), 0); // 30 dias sem cardápio nenhum: travado
+});
+
+test("plano novo não zera a sequência: cada dia passado usa o plano que valia nele", () => {
+  const dia = (ms) => new Date(ms).toISOString().slice(0, 10), em = (d, h = "12:00") => Date.parse(`${d}T${h}:00Z`);
+  // o novo começa ontem; no mesmo dia alguém republicou o antigo por engano (também cobre os dias passados)
+  const historico = [
+    { id: "novo", kind: "v2", from: somaDias(HOJE, -1), to: "2027-01-31", uploadedAt: em(somaDias(HOJE, -1), "18:00") },
+    { id: "antigo-de-novo", kind: "v2", from: "2026-11-01", to: "2027-01-31", uploadedAt: em(somaDias(HOJE, -1), "14:00") },
+    { id: "antigo", kind: "v2", from: "2026-11-01", to: "2027-01-31", uploadedAt: em("2026-10-30") },
+    { id: "html", from: "2026-11-01", to: "2027-01-31", uploadedAt: em("2026-10-01") },
+  ];
+  const plano = (d) => planoDoDia(historico, d, dia)?.id;
+  assert.equal(plano(somaDias(HOJE, -1)), "novo");
+  assert.equal(plano(somaDias(HOJE, -2)), "antigo");
+  assert.equal(plano("2026-10-15"), undefined);
+  assert.equal(planoDoDia(historico.slice(0, 2), "2026-11-05", dia).id, "antigo-de-novo", "todos chegaram depois: o que chegou primeiro");
+  const refs = { novo: [{ id: "cafe-novo", hora: "07:00" }], antigo: [{ id: "cafe", hora: "07:00" }] };
+  const marcas = new Set(dias(7).map((d) => `${d}|${refs[plano(d)][0].id}`));
+  const c = { refeicoes: (d) => refs[plano(d)] || [], marcada: (d, pid, id) => marcas.has(`${d}|${id}`) };
+  assert.equal(sequencia(c, ["marina"], HOJE), DIAS_PARA_SOLTAR);
 });

@@ -3,6 +3,17 @@
 
 export const NOVIDADES = [
   {
+    versao: "3.0.15", data: "2026-12-23", titulo: "Plano novo não apaga mais o que você marcou",
+    itens: [
+      "**Plano novo:** cada dia passado agora usa o plano que valia nele. A contagem de 7 dias da trava não volta ao zero quando chega um plano novo, e o Diário mostra de novo a semana passada e o mês inteiro.",
+      "**Pulei é pulei:** o botão das 21h30, a pergunta das 15h30 e o “Antes de ver amanhã” não trocam mais uma refeição pulada por “comi”. O lembrete também para de chegar quando você marca “Pulei”.",
+      "**Pergunta das 21h30 para a família:** no celular da Marina ela inclui as refeições do Theo, e um toque responde pelos dois.",
+      "**Intestino:** ao fechar o dia, a Mesa pergunta sempre o Bristol e os sintomas de 0 a 3. Quem não quiser desliga em Ajustes → Intestino e tratamento. Dia em que ninguém perguntou não aparece mais como “sintomas 0”.",
+      "**Comida sem caloria conhecida** não some da conta: a Mesa mostra “90 kcal ou mais” e diz de qual comida falta o valor.",
+      "**Botão “Comi” sem internet:** se não deu para anotar, chega um aviso em vez de a marcação se perder.",
+    ],
+  },
+  {
     versao: "3.0.14", data: "2026-12-14", titulo: "Mais marcas na lista de comidas",
     itens: [
       "**Comi outra coisa / Comi também:** a lista ganhou cerca de 75 itens de marca: **Bauducco** (wafer, cookies, recheadinho, torradas, panetone, chocottone, bolinho e outros), **Seven Boys** (pão de forma, integral, 12 grãos, bisnaguinha, pão de leite, bolo e panetone) e as parecidas: **Pullman**, **Wickbold**, **Plus Vita**, **Ana Maria**, **Visconti**, **Village**, **Piraquê**, **Marilan**, **Mabel**, **Vitarella**, Passatempo, Negresco, Trakinas, Tostines, Calipso e Club Social. Também entraram castanhas e sementes (chia, linhaça, girassol). Cada item já vem com calorias, proteína, carbo e gordura.",

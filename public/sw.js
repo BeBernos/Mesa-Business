@@ -1,5 +1,5 @@
 // Service worker: offline, notificações e "compartilhar arquivo com o app".
-const VERSION = "v37";
+const VERSION = "v38";
 const SHELL = `pf-shell-${VERSION}`;
 const PLANS = "pf-plans";
 const API = "pf-api";
@@ -133,14 +133,7 @@ self.addEventListener("notificationclick", (e) => {
   const d = e.notification.data || {};
   e.notification.close();
   if (e.action === "eat" && d.eat) {
-    e.waitUntil(
-      fetch("/api/log", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ops: [{ kind: "eaten", day: d.eat.day, person: d.eat.person, k: d.eat.k, v: "1" }] }),
-      }).then(() => self.clients.matchAll({ type: "window" })).then((list) => list.forEach((c) => c.postMessage({ type: "log" }))),
-    );
+    e.waitUntil(gravar([{ kind: "eaten", day: d.eat.day, person: d.eat.person, k: d.eat.k, v: "1" }], d));
     return;
   }
   if (e.action === "tomei" && d.doses?.length) {

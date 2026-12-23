@@ -1,8 +1,9 @@
 // Mesa 3.0: casca, navegação e ligação com os módulos de dados — registro e fila offline (sync.js), estado e resumo
 // do dia (state.js), motor do plano (plan.js), este celular (aparelho.js) e a trava (bloqueio.js).
-import { S, setRender, hoje, dataInicial, cor } from "../js/state.js";
+import { S, setRender, hoje, dataInicial, cor, diaAberto, planosQueFaltam } from "../js/state.js";
 import { normalizarPlano } from "../js/plan.js";
 import { api, log, LS } from "../js/sync.js";
+import { DONA } from "../js/trava.js";
 import * as bloqueio from "../js/views/bloqueio.js";
 import { VERSAO } from "../js/views/novidades.js";
 import { $, icon, animar, folhaAberta, toast, topo } from "./ui.js";
@@ -116,12 +117,25 @@ async function carregarMeta() {
   }
 }
 
+/** Traz os planos que valeram nos últimos dias (a trava, o Diário e o comida × sintoma olham para trás). */
+async function carregarAnteriores() {
+  const ids = planosQueFaltam();
+  await Promise.all(ids.map(async (id) => {
+    try {
+      const r = await fetch(`/api/plan/${id}`, { credentials: "same-origin", signal: AbortSignal.timeout(6000) });
+      const { plano, rascunho } = r.ok ? normalizarPlano(await r.text()) : {};
+      if (plano || rascunho) S.planos[id] = plano || rascunho;
+    } catch (e) {} // sem internet: tenta de novo na próxima vez que o plano carregar
+  }));
+  return ids.length;
+}
+
 async function carregarPlano() {
   const info = escolherPlano();
   const trocou = info?.id !== S.planoInfo?.id;
   S.planoInfo = info;
   if (!info || info.kind !== "v2") { S.plano = null; render(); return; }
-  if (!trocou && S.plano) { render(); return; }
+  if (!trocou && S.plano) { render(); if (await carregarAnteriores()) render(); return; }
   const salvo = LS.get("app_plano_norm", null);
   if (salvo?.id === info.id && salvo.versao === VERSAO) S.plano = salvo.plano;
   else try {
@@ -138,8 +152,12 @@ async function carregarPlano() {
   }
   S.carregando = false;
   if (S.plano) {
+    S.planos[info.id] = S.plano;
     if (!S.plano.pessoas.some((p) => p.id === S.pessoa)) S.pessoa = (S.cfg?.viewPerson && S.plano.pessoas.some((p) => p.id === S.cfg.viewPerson)) ? S.cfg.viewPerson : S.plano.pessoas[0].id;
-    if (!S.data || !S.plano.dias.some((d) => d.data === S.data)) S.data = dataInicial(S.plano);
+    if (!S.data || !diaAberto(S.data)) S.data = dataInicial(S.plano);
+    const antes = carregarAnteriores();
+    // no celular da trava espera: sem os dias do plano anterior, ela apareceria presa por um instante
+    if (S.cfg?.viewPerson === DONA) await antes; else antes.then((n) => n && render());
   }
   render();
 }
