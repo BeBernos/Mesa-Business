@@ -47,5 +47,21 @@ test("água: copo somado enquanto o envio anterior está no ar não manda a soma
   globalThis.fetch = fetchReal;
   assert.deepEqual(enviados[0].map((o) => o.add), [250]);
   assert.deepEqual(log.pending.map((p) => p.add), [250], "fica só o copo novo para mandar");
+  assert.ok(log.pending[0].id && log.pending[0].id !== enviados[0][0].id, "cada soma tem o seu id");
   assert.equal(log.get("water", D, "rafael").v, "500");
+});
+
+test("água: soma que falhou no envio fica com o mesmo id e a próxima vai separada", async () => {
+  limpar();
+  const fetchReal = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error("sem internet"); };
+  log.add("water", D, "rafael", "", 250);
+  const id = log.pending[0].id;
+  await pushReal.call(log);
+  globalThis.fetch = fetchReal;
+  log.add("water", D, "rafael", "", 250);
+  log.add("water", D, "rafael", "", 250);
+  assert.deepEqual(log.pending.map((p) => p.add), [250, 500]);
+  assert.equal(log.pending[0].id, id);
+  assert.equal(log.get("water", D, "rafael").v, "750");
 });

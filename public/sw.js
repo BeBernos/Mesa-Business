@@ -1,5 +1,5 @@
 // Service worker: offline, notificações e "compartilhar arquivo com o app".
-const VERSION = "v39";
+const VERSION = "v40";
 const SHELL = `pf-shell-${VERSION}`;
 const PLANS = "pf-plans";
 const API = "pf-api";
@@ -48,7 +48,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
 
   // Planos: imutáveis por id → cache primeiro (funciona offline no mercado)
-  if (url.pathname.startsWith("/p/") || /^\/api\/plan\/[\w-]+$/.test(url.pathname)) {
+  if (/^\/api\/plan\/[\w-]+$/.test(url.pathname)) {
     e.respondWith(
       caches.open(PLANS).then(async (c) => {
         const hit = await c.match(req);

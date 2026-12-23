@@ -49,11 +49,8 @@ log.device = S.deviceId;
 const nav = (r) => `<nav class="nav" aria-label="Abas">${NAV.map(([k, ic, l]) => `<a href="#${k}" ${r === k ? 'aria-current="page"' : ""}>${icon(ic)}${l}</a>`).join("")}</nav>`;
 
 function vazio() {
-  const antigo = S.planoInfo && S.planoInfo.kind !== "v2";
-  return `<div class="page">${topo("Mesa")}<div class="glass card"><p class="muted" style="margin:0">${antigo
-    ? "Este plano está no formato antigo (de antes de outubro). Dá para ver como página; o próximo, peça ao Claude no formato novo."
-    : "Falta o plano do mês. Peça ao Claude pelo conector (Ajustes → Claude) — ele publica direto aqui — ou suba o arquivo."}</p><div class="gap"></div>
-    ${antigo ? `<a class="btn cta" href="/p/${S.planoInfo.id}.html" target="_blank" rel="noopener">Ver o plano</a>` : `<button class="btn cta" data-act="atualizar">${icon("upload", "sm")}Subir plano</button>`}
+  return `<div class="page">${topo("Mesa")}<div class="glass card"><p class="muted" style="margin:0">Falta o plano do mês. Peça ao Claude pelo conector (Ajustes → Claude) — ele publica direto aqui — ou suba o arquivo.</p><div class="gap"></div>
+    <button class="btn cta" data-act="atualizar">${icon("upload", "sm")}Subir plano</button>
     <a class="btn txt" href="#ajustes">Ajustes</a></div></div>`;
 }
 
