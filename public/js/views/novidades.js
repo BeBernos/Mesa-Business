@@ -3,6 +3,17 @@
 
 export const NOVIDADES = [
   {
+    versao: "3.0.17", data: "2026-12-23", titulo: "Mais firme por dentro",
+    itens: [
+      "**Dois celulares ao mesmo tempo:** mudar um ajuste em um celular não desfaz mais o que o outro acabou de mudar, e o que um marca chega sempre ao outro.",
+      "**Água sem copo dobrado:** se a internet cair bem na hora do “+250”, o copo conta uma vez só.",
+      "**Avisos mais confiáveis:** um problema em um tipo de aviso não segura mais os outros, e um lembrete adiado não se perde se o envio falhar.",
+      "**Senha protegida:** depois de 10 tentativas em um minuto, a Mesa pede para esperar.",
+      "**Plano repetido:** publicar o mesmo plano duas vezes não cria cópia nem avisa a família de novo.",
+      "**Limpeza:** o plano antigo em formato de página (antes de outubro) aparece no histórico, mas não abre mais.",
+    ],
+  },
+  {
     versao: "3.0.16", data: "2026-12-23", titulo: "Responder o aviso no iPhone, e menos avisos",
     itens: [
       "**Toque no aviso e responda:** o iPhone não mostra botões nas notificações da Mesa. Agora, ao tocar no aviso, o app abre com as mesmas respostas: Comi, Pulei, Tomei, +250 ml, lembrar em 15 min. Funciona mesmo com a Mesa travada, e no Android também.",

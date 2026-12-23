@@ -59,27 +59,28 @@ export const log = {
     this._apply({ kind, day, person, k, v: null, deleted: 1, updated: Date.now(), local: true });
   },
   /** Soma (água): o servidor soma em vez de sobrescrever, e um "+250" tocado na notificação não se perde.
-   *  Somas seguidas na fila viram uma; com um valor absoluto ainda na fila (versão anterior), segue absoluto. */
+   *  Somas seguidas na fila viram uma, menos a que já foi tentada: ela pode ter chegado sem a resposta voltar, e o `id`
+   *  dela é o que impede o servidor de somar duas vezes. Com um valor absoluto ainda na fila, segue absoluto. */
   add(kind, day, person = "", k = "", delta = 0) {
     const atual = Number(this.get(kind, day, person, k)?.v || 0);
     const v = Math.max(0, Math.min(8000, atual + delta));
     const kk = key(kind, day, person, k);
-    const antes = this.pending.find((p) => key(p.kind, p.day, p.person, p.k) === kk);
+    const fila = this.pending.filter((p) => key(p.kind, p.day, p.person, p.k) === kk);
     const op = { kind, day, person, k, v: String(v), deleted: 0, updated: Date.now(), local: true };
-    if (antes && antes.add === undefined) return this._apply(op);
-    // a soma que já está no ar não se junta (ela sai da fila quando o envio terminar): a nova vai separada
-    const voando = !!antes && (this._voando || []).includes(antes);
-    this._apply(op, (voando ? 0 : antes?.add || 0) + (v - atual), voando);
+    if (fila.some((p) => p.add === undefined)) return this._apply(op);
+    const junta = fila.find((p) => !p.tentado);
+    this._apply(op, (junta?.add || 0) + (v - atual), junta);
   },
   toggle(kind, day, person, k) {
     if (this.get(kind, day, person, k)) this.del(kind, day, person, k); else this.set(kind, day, person, k, "1");
     return !!this.get(kind, day, person, k);
   },
-  _apply(op, add, manter = false) {
+  /** Com `add`, só sai da fila a soma que se juntou nesta (`junta`); sem, tudo o que havia da mesma linha. */
+  _apply(op, add, junta) {
     const kk = key(op.kind, op.day, op.person, op.k);
     this.rows.set(kk, op);
-    if (!manter) this.pending = this.pending.filter((p) => key(p.kind, p.day, p.person, p.k) !== kk);
-    this.pending.push({ kind: op.kind, day: op.day, person: op.person, k: op.k, v: op.v, deleted: op.deleted, ...(add !== undefined ? { add } : {}) });
+    this.pending = this.pending.filter((p) => (add !== undefined ? p !== junta : key(p.kind, p.day, p.person, p.k) !== kk));
+    this.pending.push({ kind: op.kind, day: op.day, person: op.person, k: op.k, v: op.v, deleted: op.deleted, ...(add !== undefined ? { add, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 12) } : {}) });
     this._save();
     this._emit();
     clearTimeout(this._t);
@@ -99,7 +100,8 @@ export const log = {
     if (!this.pending.length || this._pushing) return;
     this._pushing = true;
     const ops = this.pending.slice(0, 200);
-    this._voando = ops;
+    for (const o of ops) if (o.add !== undefined) o.tentado = true;
+    this._save();
     try {
       await api("/api/log", { method: "POST", body: JSON.stringify({ ops, device: this.device }) });
       // tira da fila exatamente o que foi mandado (o que chegou durante o envio continua)
@@ -111,14 +113,14 @@ export const log = {
       if (!this.falhou) { this.falhou = true; this._emit(); }
     } finally {
       this._pushing = false;
-      this._voando = null;
     }
     if (this.pending.length) setTimeout(() => this.push(), 3000);
   },
 
   async pull() {
     await this.push();
-    const r = await api(`/api/log?since=${this.since}`);
+    // 5 s de folga: uma gravação de outro celular pode aparecer no banco depois de outra com hora mais nova
+    const r = await api(`/api/log?since=${Math.max(0, this.since - 5000)}`);
     const pend = new Set(this.pending.map((p) => key(p.kind, p.day, p.person, p.k)));
     let changed = false;
     for (const row of r.rows) {

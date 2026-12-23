@@ -1,11 +1,12 @@
 // Ponto de entrada do Worker "plano-familia".
-// - default: o app (worker.js: /api/*, planos, cron dos avisos).
+// - default: o app (worker.js: /api/*, conector, cron dos avisos).
 // - Ponte: porta interna para o Pulse (app de treino), via ligação entre Workers (service binding com
 //   "entrypoint": "Ponte" no wrangler do Pulse). Não tem rota pública.
 //   Também usada pela Cesta (app do mercado, BeBernos/Cesta-Business) para trazer a lista de compras da dieta.
 // Fica separado de worker.js porque "cloudflare:workers" só existe no Cloudflare (os testes rodam no Node).
 import { WorkerEntrypoint } from "cloudflare:workers";
-import worker, { ponteGravar, ponteLer, ponteCompras, ponteGuardarPrecos } from "./worker.js";
+import worker from "./worker.js";
+import { ponteGravar, ponteLer, ponteCompras, ponteGuardarPrecos } from "./pontes.js";
 
 export class Ponte extends WorkerEntrypoint {
   /** Pesos da pessoa ("rafael", "marina"…) alterados depois de `since`. */

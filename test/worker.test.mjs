@@ -3,7 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import worker, { ponteGravar, ponteLer, ponteCompras, planoEmPartes, periodoDoContexto } from "../src/worker.js";
+import worker from "../src/worker.js";
+import { ponteGravar, ponteLer, ponteCompras } from "../src/pontes.js";
+import { planoEmPartes, periodoDoContexto } from "../src/conector.js";
 import { localToEpoch, localDate, dueBetween, addDays } from "../src/schedule.js";
 import { DatabaseSync } from "node:sqlite";
 
@@ -30,6 +32,8 @@ function memoryD1() {
   });
   return { prepare: (sql) => stmt(sql), batch: async (list) => Promise.all(list.map((x) => x.run())) };
 }
+
+const sonecas = async (env) => (await env.DB.prepare(`SELECT v FROM chaves WHERE k LIKE 'soneca:%'`).all()).results.map((r) => JSON.parse(r.v));
 
 function setup() {
   const env = { KV: memoryKV(), DB: memoryD1(), APP_PASSWORD: "senha-forte-teste", TZ, ASSETS: { fetch: async () => new Response("asset") } };
@@ -198,20 +202,19 @@ test("fluxo completo: aparelhos, upload, aviso de atualização, cron, adiar e i
 
   // adiar 15 min
   await call("POST", "/api/snooze", { deviceId: "aparelho-rafael", minutes: 15, payload: p1 });
-  const snz = JSON.parse(env.KV.m.get("snoozes"));
+  const snz = await sonecas(env);
   push = interceptPush();
   await cron(snz[0].at + 30000);
   push.restore();
   assert.equal(push.sent.length, 1);
-  assert.equal(JSON.parse(env.KV.m.get("snoozes")).length, 0);
+  assert.equal((await sonecas(env)).length, 0);
 
   // inscrição morta (410) é limpa
   push = interceptPush((url) => (url.endsWith("/rafael") ? 410 : 201));
   await cron(localToEpoch(today, "12:50", TZ));
   push.restore();
-  const devs = JSON.parse(env.KV.m.get("devices"));
-  assert.equal(devs["aparelho-rafael"].sub, null);
-  assert.ok(devs["aparelho-marina"].sub);
+  const temPush = Object.fromEntries((await call("GET", "/api/devices")).body.map((d) => [d.id, d.hasPush]));
+  assert.deepEqual(temPush, { "aparelho-rafael": false, "aparelho-marina": true });
 
   // o plano volta como JSON para o app
   const plan = await call("GET", `/api/plan/${up.body.id}`);
@@ -278,19 +281,6 @@ test("ponte com o Pulse: gasto do cardio (burn) entra no registro do dia", async
   await call("POST", "/api/login", { password: "senha-forte-teste" });
   const rows = (await call("GET", "/api/log?since=0")).body.rows;
   assert.deepEqual(rows.filter((r) => r.kind === "burn").map((r) => [r.person, r.day, r.v, r.by]), [["rafael", "2026-11-05", "212", "Pulse"]]);
-});
-
-test("limpeza única: registros antigos em 'rafa' passam para 'rafael' (treino) ou saem (peso duplicado)", async () => {
-  const { env, call } = setup();
-  // o banco já tinha a tabela com as linhas antigas antes deste Worker subir
-  await env.DB.prepare(`CREATE TABLE log (kind TEXT NOT NULL, day TEXT NOT NULL, person TEXT NOT NULL DEFAULT '', k TEXT NOT NULL DEFAULT '',
-    v TEXT, deleted INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL, by TEXT, PRIMARY KEY (kind, day, person, k))`).run();
-  for (const [kind, person, day, v] of [["trained", "rafa", "2026-10-26", "1"], ["weight", "rafa", "2026-10-29", "84.8"], ["weight", "rafael", "2026-10-29", "84.8"]])
-    await env.DB.prepare(`INSERT INTO log (kind, day, person, k, v, deleted, updated, by) VALUES (?, ?, ?, '', ?, 0, ?, 'Pulso')`).bind(kind, day, person, v, Date.now() - 86_400_000).run();
-  await call("POST", "/api/login", { password: "senha-forte-teste" });
-  const rows = (await call("GET", "/api/log?since=0")).body.rows;
-  assert.deepEqual(rows.map((r) => [r.kind, r.person, r.day]).sort(), [["trained", "rafael", "2026-10-26"], ["weight", "rafael", "2026-10-29"]]);
-  assert.ok(rows.find((r) => r.kind === "trained").updated > Date.now() - 60_000, "carimbo novo para os celulares baixarem");
 });
 
 test("exemplo da documentação é um plano válido", async () => {
@@ -524,6 +514,55 @@ test("comer só parte: estimativa fecha com o total da refeição e respeita kca
   assert.equal(consumido(almoco).kcal, almoco.kcal, "sem nada de fora, é a refeição inteira");
 });
 
+test("dois celulares gravando ao mesmo tempo não se apagam; aparelhos e digitais do KV passam para o D1", async () => {
+  const { env, call } = setup();
+  env.KV.m.set("devices", JSON.stringify({ "ap-antigo": { id: "ap-antigo", name: "Antigo", persons: ["rafael"], sub: null } }));
+  await call("POST", "/api/login", { password: "senha-forte-teste" });
+  await Promise.all([1, 2, 3, 4].map((n) => call("PUT", `/api/devices/aparelho-${n}`, { name: `Celular ${n}`, persons: ["rafael"] })));
+  assert.deepEqual((await call("GET", "/api/devices")).body.map((d) => d.name).sort(), ["Antigo", "Celular 1", "Celular 2", "Celular 3", "Celular 4"]);
+  await call("DELETE", "/api/devices/ap-antigo");
+  assert.equal((await call("GET", "/api/devices/ap-antigo")).status, 404, "apagado não volta do KV");
+});
+
+test("água: envio repetido com o mesmo id soma uma vez só", async () => {
+  const { call } = setup();
+  await call("POST", "/api/login", { password: "senha-forte-teste" });
+  const op = { kind: "water", day: "2026-12-20", person: "rafael", k: "", add: 250 };
+  for (const id of ["a1", "a1", "a2"]) await call("POST", "/api/log", { ops: [{ ...op, id }] });
+  await call("POST", "/api/log", { ops: [op] }); // botão do aviso, sem id
+  assert.equal((await call("GET", "/api/log?since=0")).body.rows[0].v, "750");
+});
+
+test("senha: muitas tentativas são recusadas antes de conferir", async () => {
+  const { env, call } = setup();
+  let n = 0;
+  env.LOGIN = { limit: async () => ({ success: ++n <= 2 }) };
+  assert.equal((await call("POST", "/api/login", { password: "x" })).status, 401);
+  assert.equal((await call("POST", "/api/login", { password: "y" })).status, 401);
+  assert.equal((await call("POST", "/api/login", { password: "senha-forte-teste" })).status, 429);
+});
+
+test("cron: um erro na água não derruba o lembrete da refeição; plano repetido não avisa de novo", async () => {
+  const { env, call, cron, flush } = setup();
+  await call("POST", "/api/login", { password: "senha-forte-teste" });
+  const hoje = localDate(Date.now(), TZ), fone = fakePhone("rafael"), plano = planoPara(hoje);
+  await call("PUT", "/api/devices/ap-rafael", { name: "b", persons: ["rafael"], viewPerson: "rafael", sub: fone.sub, lead: 0, proativo: false });
+  const push = interceptPush();
+  const um = (await call("POST", "/api/plan", { plano })).body, dois = (await call("POST", "/api/plan", { plano })).body;
+  await flush();
+  assert.equal(dois.id, um.id);
+  assert.equal(dois.notified, 0);
+  assert.equal((await call("GET", "/api/meta")).body.history.length, 1);
+  push.sent.length = 0;
+  await env.DB.prepare(`INSERT INTO chaves (k, v) VALUES ('agua-cfg:rafael', '{estragado')`).run();
+  const erro = console.error; console.error = () => {};
+  const hora = plano.dias[0].refeicoes.rafael[0].hora;
+  await cron(localToEpoch(hoje, hora, TZ));
+  console.error = erro; push.restore();
+  assert.equal(push.sent.length, 1);
+  assert.equal(fone.decrypt(push.sent[0].body).kind, "meal");
+});
+
 test("Mesa proativa: regras das perguntas", async () => {
   const { perguntasDoMomento } = await import("../src/proativo.js");
   const base = { dow: 3, hoje: "2026-11-11", pid: "rafael", nome: "Rafael", refeicoes: [{ t: "07:00", name: "Café", key: "0700-cafe" }, { t: "13:00", name: "Almoço", key: "1300-almoco" }], linhas: [], testes: [], ultimaSumido: null };
@@ -604,7 +643,7 @@ test("refeição já marcada como 'comi' não é avisada (nem depois de adiar)",
   push.restore();
   const p = rafael.decrypt(push.sent[0].body);
   await call("POST", "/api/snooze", { deviceId: "aparelho-rafael", minutes: 15, payload: p });
-  const adiado = JSON.parse(env.KV.m.get("snoozes"))[0];
+  const adiado = (await sonecas(env))[0];
   assert.deepEqual(adiado.payload.eat, p.eat, "o adiado guarda o 'Comi'");
   await call("POST", "/api/log", { ops: [{ kind: "eaten", day: hoje, person: "rafael", k: "1300-almoco", v: "1" }] });
   push = interceptPush();
@@ -750,7 +789,7 @@ test("agenda de treino do Pulse: tipo do dia e horário do pré/pós-treino", as
 test("custo da dieta com os preços da Cesta", async () => {
   const { env, call } = setup();
   await call("POST", "/api/login", { password: "senha-forte-teste" });
-  const { ponteGuardarPrecos } = await import("../src/worker.js");
+  const { ponteGuardarPrecos } = await import("../src/pontes.js");
   const r = await ponteGuardarPrecos(env, [
     { nome: "Peito de frango", unid: "g", preco: 0.032 }, // R$ 32/kg
     { nome: "Arroz", unid: "g", preco: 0.006 },

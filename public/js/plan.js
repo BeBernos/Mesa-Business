@@ -1,7 +1,7 @@
 // Formato "plano-familia/2": o Claude gera os DADOS do mês, o app desenha.
 // Este módulo é usado no navegador e no Worker (sem DOM): normaliza, valida e
 // deriva o que as telas e as notificações precisam (totais, agenda, compras).
-// Especificação para humanos: docs/FORMATO-PLANO.md
+// Especificação para humanos: docs/PROMPT-DIETA.md
 import { estimarMacros } from "./macros.js";
 
 export const FORMATO = "plano-familia/2";

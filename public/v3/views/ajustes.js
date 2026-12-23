@@ -170,7 +170,7 @@ const PAGINAS = {
       <p class="muted" style="margin:.625rem 0 0">O jeito mais fácil é pedir ao Claude com o conector (Ajustes → Claude): ele publica direto aqui.</p></div>
     ${hist.length > 1 ? `<div class="sec" style="margin-top:1rem"><span>Histórico</span></div><div class="rows">${hist.map((h, i) => `<div class="row" style="flex-wrap:wrap"><span class="grow"><div>${esc(h.title)}${i === 0 ? " · mais novo" : ""}</div>
       <div class="sub">${ddmm(h.from)}–${ddmm(h.to)}${h.uploadedAt ? ` · ${new Date(h.uploadedAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}` : ""}${h.by ? ` · ${esc(h.by)}` : ""}</div></span>
-      <span class="go">${h.kind === "v2" ? `<button class="btn txt" data-act="ver-plano" data-id="${esc(h.id)}">${S.planoInfo?.id === h.id ? "Aberto" : "Ver"}</button>` : `<a class="btn txt" href="/p/${esc(h.id)}.html" target="_blank" rel="noopener">Ver</a>`}
+      <span class="go">${h.kind === "v2" ? `<button class="btn txt" data-act="ver-plano" data-id="${esc(h.id)}">${S.planoInfo?.id === h.id ? "Aberto" : "Ver"}</button>` : ""}
       ${i > 0 && h.kind === "v2" ? `<button class="btn txt" data-act="aj-voltar-plano" data-id="${esc(h.id)}">${icon("rotate-ccw", "sm")}Voltar a este</button>` : ""}
       <button class="btn txt" data-act="aj-apagar-plano" data-id="${esc(h.id)}" aria-label="Apagar ${esc(h.title)}">${icon("x", "sm")}</button></span></div>`).join("")}</div>` : ""}`;
   },
