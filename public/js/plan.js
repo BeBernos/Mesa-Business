@@ -349,7 +349,7 @@ export function metaDoDia(plano, pid, tipo) {
 }
 
 // ---------- busca: em que dias e refeições aparece um alimento ----------
-const semAcento = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export const semAcento = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 /** [{ data, pessoa, id, nome, hora, titulo, achou: [nomes de itens], opcao: nº da opção ou null }] na ordem dos dias. */
 export function buscarNoPlano(plano, termo) {
   const t = semAcento(termo).trim();
@@ -604,6 +604,20 @@ export function listaDeCompras(plano, de, ate, pid, opcao) {
   return [...cats.entries()]
     .sort((a, b) => ((ordem.indexOf(a[0]) + 1 || 99) - (ordem.indexOf(b[0]) + 1 || 99)) || a[0].localeCompare(b[0]))
     .map(([categoria, itens]) => ({ categoria, itens: itens.sort((a, b) => a.nome.localeCompare(b.nome)) }));
+}
+
+/** Peso sem o sobe e desce do dia: `serie` = média dos 7 dias até cada pesagem; `porSemana` = inclinação (kg por semana)
+ *  das últimas 6 semanas, ou null com menos de 3 pesagens ou menos de 14 dias entre a primeira e a última. */
+export function tendenciaPeso(pontos) {
+  if (!pontos.length) return null;
+  const serie = pontos.map(([d]) => { const j = pontos.filter(([x]) => x <= d && difDias(x, d) < 7).map(([, v]) => v); return [d, j.reduce((a, b) => a + b, 0) / j.length]; });
+  const [ult, media] = serie[serie.length - 1], rec = pontos.filter(([d]) => difDias(d, ult) <= 42).map(([d, v]) => [difDias(ult, d), v]);
+  let porSemana = null;
+  if (rec.length >= 3 && -rec[0][0] >= 14) {
+    const mx = rec.reduce((a, [x]) => a + x, 0) / rec.length, my = rec.reduce((a, [, y]) => a + y, 0) / rec.length;
+    porSemana = Math.round((rec.reduce((a, [x, y]) => a + (x - mx) * (y - my), 0) / rec.reduce((a, [x]) => a + (x - mx) ** 2, 0)) * 70) / 10;
+  }
+  return { media: Math.round(media * 10) / 10, porSemana, serie };
 }
 
 /** Custo da lista com os preços que a Cesta mandou (R$ por g, ml ou un do item da dieta, chave "nome|unid" em slug).

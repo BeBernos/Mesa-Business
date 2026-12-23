@@ -206,6 +206,28 @@ o = JSON.parse((await reg("partial", almoco)) || "{}");
 ok(o.tambem === true && !o.fora.length && o.outraKcal > 0 && (await reg("eaten", almoco)) === "1", "'comi também' numa refeição limpa: refeição inteira + o extra, marcada como feita");
 ok(await p.isVisible(`.tl .meal [data-m="${almoco}"] >> text=comeu também`), "o cartão mostra 'comeu também'");
 
+// comemos fora: uma anotação para todos, com a porção de cada um, e o Desfazer de todos
+await p.waitForSelector("#toast.on", { state: "hidden", timeout: 8000 }).catch(() => {});
+await p.click("[data-act=mais]");
+await p.click("dialog.folha [data-act=mais-fora]");
+await p.click("dialog.folha [data-act=outra-ref] >> text=Jantar");
+ok(await p.isVisible("dialog.folha >> text=sem refeição nesse horário"), "'comemos fora' avisa quem não tem refeição naquele horário");
+await p.click("dialog.folha [data-act=outra-ref] >> text=Almoço");
+await p.fill("dialog.folha [name=busca]", "classic cheeseburger");
+await p.click("dialog.folha [data-act=outra-item] >> nth=0");
+await p.click("dialog.folha [data-act=outra-junto][data-p=marina][data-v='0.5']");
+await p.click("dialog.folha [data-act=outra-junto][data-p=theo][data-v=pouco]");
+await shot("v3-53-comemos-fora");
+const foraDe = () => p.evaluate(async () => { const { log } = await import("/js/sync.js"); return Object.fromEntries(log.all("partial", (x) => String(x.v).includes("Cheeseburger (App")).map((x) => [x.person, { ...JSON.parse(x.v), aceite: log.get("aceite", x.day, x.person, x.k)?.v, comeu: log.get("eaten", x.day, x.person, x.k)?.v }])); });
+await p.click("dialog.folha [data-act=outra-salvar]");
+await pausa(300);
+o = await foraDe();
+ok(o.rafael?.outraKcal === 1220 && o.marina?.outraKcal === 610 && /^½× /.test(o.marina.outra) && o.marina.comeu === "1", "'comemos fora' anota para a Marina a metade da porção");
+ok(o.theo?.aceite === "pouco" && !o.theo.outraKcal && o.theo.semKcal && await p.evaluate(async () => (await import("/v3/views/outra.js")).completarSemKcal()) === 0, "para o Theo, só como comeu, sem calorias");
+await p.click("#toast button");
+await pausa(300);
+ok(!Object.keys(await foraDe()).length, "desfazer o 'comemos fora' desfaz para todos");
+
 // ---------- segurar, gestos, dia futuro, preparo ----------
 const n0 = await feitas();
 // o aviso da ação anterior fica 5 s embaixo; dependendo da hora do dia o cartão cai sob ele e o toque pega o aviso
@@ -488,6 +510,14 @@ await p.click("dialog.folha [data-act=peso-salvar]");
 await pausa(300);
 ok((await regsDe("weight")).some((r) => r.v === "82.4"), "registrar peso pelo Diário");
 ok(await p.isVisible(".diario >> text=82,4"), "o peso aparece no Diário");
+await p.evaluate(async () => { // cinco semanas de pesagens caindo ~0,4 kg por semana, com o sobe e desce de um dia para o outro
+  const { log } = await import("/js/sync.js"), { hoje } = await import("/js/state.js"), { somaDias } = await import("/js/plan.js");
+  [[35, 84.6], [34, 84.1], [27, 84.3], [20, 83.4], [13, 83.6], [6, 82.8], [5, 83.3]].forEach(([n, v]) => log.set("weight", somaDias(hoje(), -n), "rafael", "", String(v)));
+});
+await pausa(300);
+ok(/Tendência das últimas semanas: cai 0,\d kg por semana/.test(await p.textContent(".diario")), "o peso mostra a tendência, não só a última pesagem");
+await p.locator(".peso-linha").scrollIntoViewIfNeeded();
+await shot("v3-73-peso");
 ok(await p.isVisible(".diario >> text=Testes de reintrodução"), "os testes de reintrodução estão no Diário");
 const nSint = (await regsDe("symptom")).length;
 await p.click(".diario [data-act=sintoma-del] >> nth=0");
@@ -547,6 +577,7 @@ await p.fill(".compras [name=extra]", "Papel-toalha");
 await p.press(".compras [name=extra]", "Enter"); // o Enter do teclado do celular adiciona
 await pausa(200);
 ok(await p.isVisible(".compras >> text=Papel-toalha"), "dá para adicionar um item extra");
+ok(/Swift: \d+ (pacotes?|peças?) de /.test(await p.textContent(".compras")), "a carne aparece em embalagens da Swift");
 ok(await p.isVisible(".compras [data-act=cmp-trocas]"), "a lista tem a opção de seguir as trocas");
 await p.click('.compras [data-act=cmp-semana][data-n^="m:"] >> nth=0');
 await pausa(200);
@@ -612,6 +643,16 @@ await p.click("[data-act=aj-menu]");
 await p.click("[data-act=aj-sec][data-s=avisos]");
 await p.waitForSelector("text=Próximos avisos");
 ok(true, "notificações: página com os próximos avisos");
+await p.click("[data-act=aj-menu]");
+await p.click("[data-act=aj-sec][data-s=familia]");
+await p.waitForSelector(".rows >> text=avisos desligados");
+await shot("v3-96-aparelhos");
+await p.click("[data-act=aj-menu]");
+// outro celular ligou "Eu atualizo o plano": este só mostra quem troca
+await p.evaluate(async () => { const { S } = await import("/js/state.js"); S.meta.quemAtualiza = [{ id: "outro-celular", name: "Celular do dono" }]; });
+await p.click("[data-act=aj-sec][data-s=plano]");
+ok((await p.isVisible("text=Quem troca o plano é")) && !(await p.isVisible("[data-act=atualizar]")) && !(await p.isVisible("[data-act=aj-apagar-plano]")), "só o celular que atualiza o plano vê os botões de trocar");
+await p.evaluate(async () => { const { S } = await import("/js/state.js"); S.meta.quemAtualiza = []; });
 await p.click("[data-act=aj-menu]");
 if (real) {
   await p.click("[data-act=aj-sec][data-s=claude]");
@@ -712,6 +753,24 @@ const refs7 = await p3.evaluate(async ([pl, hj]) => {
 await p3.goto(base + "/v3/#hoje"); await p3.reload();
 await p3.waitForSelector("text=Trava solta", { timeout: 15000 });
 ok(refs7 > 0, "trava da marcação: 7 dias marcados no plano anterior soltam a trava no plano novo");
+// o dia num toque: ontem ficou sem marcar → a trava volta e o cartão fecha as duas pessoas em três toques
+await p3.evaluate(async ([hj]) => {
+  const { log } = await import("/js/sync.js"), { somaDias } = await import("/js/plan.js"), d = somaDias(hj, -1);
+  for (const r of log.all("eaten", (x) => x.day === d)) log.del("eaten", d, r.person, r.k);
+}, [hoje]);
+await p3.click(".who [data-p=marina]");
+await p3.waitForSelector(".toque >> text=Como foi ontem?");
+await pausa(900);
+await p3.screenshot({ path: `${SHOTS}/v3-92-dia-num-toque.png` });
+await p3.click(".toque [data-act=toque-crianca][data-v=bem]"); await pausa(300);
+await p3.click(".toque [data-act=toque-parte] >> nth=0");
+await p3.click("dialog.folha [data-act=toque-ref] >> nth=0");
+await p3.click("dialog.folha [data-act=toque-fuga] >> nth=0"); await pausa(400);
+await p3.screenshot({ path: `${SHOTS}/v3-93-em-parte.png` });
+await p3.click("dialog.folha [data-act=toque-salvar]");
+await p3.waitForSelector("text=Trava solta");
+ok(!(await p3.isVisible(".toque >> text=ontem")), "o dia num toque: fecha ontem para a Marina e o Theo, e a trava solta de novo");
+ok((await p3.evaluate(() => Object.values(JSON.parse(localStorage.app_log_rows)).find((r) => r.kind === "checkin" && r.k === "fuga")?.v)) === "Doce", "o dia num toque: guarda o que saiu do plano");
 await p3.evaluate(() => { location.hash = "diario"; });
 await p3.click("[data-act=analise-periodo][data-v=mes]"); await pausa(300);
 ok(/7\/|[1-9]\/\d+ refeições/.test(await p3.textContent(".diario")), "Diário: os dias do plano anterior continuam com as refeições");

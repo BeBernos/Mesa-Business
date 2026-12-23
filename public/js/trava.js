@@ -16,6 +16,16 @@ export function pendentes(ctx, pessoas, data) {
   return pessoas.flatMap((pid) => ctx.refeicoes(data, pid).filter((m) => !ctx.marcada(data, pid, m.id)).map((m) => ({ ...m, pessoa: pid })))
     .sort((a, b) => (a.hora < b.hora ? -1 : a.hora > b.hora ? 1 : 0));
 }
+const NOITE = 20 * 60; // a partir daqui dá para fechar o dia de uma vez
+
+/** Dia a fechar num toque: ontem, se ficou refeição sem marcar; hoje, à noite. null = nada a fechar. `agora` em minutos. */
+export function diaParaFechar(ctx, pessoas, hoje, agora) {
+  for (const dia of [somaDias(hoje, -1), ...(agora >= NOITE ? [hoje] : [])]) {
+    const falta = pendentes(ctx, pessoas, dia);
+    if (falta.length) return { dia, falta };
+  }
+  return null;
+}
 const temCardapio = (ctx, pessoas, data) => pessoas.some((pid) => ctx.refeicoes(data, pid).length);
 
 /** Dias seguidos com tudo marcado, de ontem para trás (para em 7). */

@@ -1,7 +1,7 @@
 // Trava da marcação (public/js/trava.js): o que aparece, quando solta e quando volta.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cobertas, pendentes, sequencia, corte, DIAS_PARA_SOLTAR } from "../public/js/trava.js";
+import { cobertas, pendentes, sequencia, corte, diaParaFechar, DIAS_PARA_SOLTAR } from "../public/js/trava.js";
 import { somaDias, planoDoDia } from "../public/js/plan.js";
 
 const HOJE = "2026-12-11";
@@ -90,4 +90,14 @@ test("plano novo não zera a sequência: cada dia passado usa o plano que valia 
   const marcas = new Set(dias(7).map((d) => `${d}|${refs[plano(d)][0].id}`));
   const c = { refeicoes: (d) => refs[plano(d)] || [], marcada: (d, pid, id) => marcas.has(`${d}|${id}`) };
   assert.equal(sequencia(c, ["marina"], HOJE), DIAS_PARA_SOLTAR);
+});
+
+test("o dia num toque: ontem que ficou para trás a qualquer hora; hoje só à noite", () => {
+  const ontem = somaDias(HOJE, -1);
+  assert.equal(diaParaFechar(ctx(), P, HOJE, 9 * 60).dia, ontem);
+  const m = new Set(tudo(ontem));
+  assert.equal(diaParaFechar(ctx(m), P, HOJE, 19 * 60 + 59), null);
+  assert.deepEqual([diaParaFechar(ctx(m), P, HOJE, 20 * 60).dia, diaParaFechar(ctx(m), P, HOJE, 20 * 60).falta.length], [HOJE, 5]);
+  tudo(HOJE).forEach((x) => m.add(x));
+  assert.equal(diaParaFechar(ctx(m), P, HOJE, 22 * 60), null);
 });

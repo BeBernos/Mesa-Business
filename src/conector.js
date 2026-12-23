@@ -31,6 +31,23 @@ export async function planoVigente(env, hoje) {
   return { info, bruto, plano: bruto && normalizarPlano(bruto).plano, historico: meta.history };
 }
 
+/** Itens que a pessoa tirou 3 vezes ou mais das refeições que comeu ("só parte"), para o próximo plano trocar.
+ *  `dias` = dias do plano que valia em cada data; valor(kind, dia, pessoa, refeicao) → v do registro. Trocar a refeição toda não conta. */
+export function itensTirados(dias, valor) {
+  const conta = {};
+  for (const d of dias) for (const [pid, refs] of Object.entries(d.refeicoes)) for (const m of refs) {
+    if (valor("eaten", d.data, pid, m.id) == null || Number(valor("swap", d.data, pid, m.id))) continue; // opção trocada: os itens são outros
+    const p = lerJsonSeguro(valor("partial", d.data, pid, m.id)) || {};
+    if (p.outra && !p.tambem) continue;
+    for (const nome of new Set(m.itens.map((it) => it.nome))) {
+      const x = ((conta[pid] ||= {})[nome] ||= { item: nome, tirou: 0, de: 0 });
+      x.de++;
+      if (p.fora?.includes(nome)) x.tirou++;
+    }
+  }
+  return Object.fromEntries(Object.entries(conta).map(([pid, itens]) => [pid, Object.values(itens).filter((x) => x.tirou >= 3).sort((a, b) => b.tirou - a.tirou)]).filter(([, l]) => l.length));
+}
+
 /** plano_atual em partes: o plano inteiro passa de 200 KB e não cabe numa leitura do Claude. */
 export function planoEmPartes(bruto, { de, ate, sem_dias } = {}) {
   if (!bruto) return "Nenhum plano publicado ainda.";
@@ -110,12 +127,14 @@ async function contextoFamilia(env, a = {}) {
       pessoas: plano.pessoas.map((p) => ({ id: p.id, nome: p.nome, resumo: p.resumo, metas: p.metas, restricoes: p.restricoes, suplementos: p.suplementos })) } : null,
     planosAnteriores: historico.slice(0, 6).map((h) => ({ titulo: h.title, de: h.from, ate: h.to })),
     pesos,
+    tendenciaDePeso: Object.fromEntries((plano?.pessoas || []).filter((p) => !p.crianca && pesos[p.id]).map((p) => { const t = tendenciaPeso(pesos[p.id].sort(([a], [b]) => (a < b ? -1 : 1))); return [p.id, { mediaDe7Dias: t.media, kgPorSemana: t.porSemana }]; })),
     feedbackDiario: por("feedback").filter((x) => x.k === "dia").map((x) => ({ dia: x.day, pessoa: x.person, ...lerJsonSeguro(x.v) })),
     fechamentosSemanais: por("feedback").filter((x) => x.k === "semana").map((x) => ({ semanaDesde: x.day, pessoa: x.person, ...lerJsonSeguro(x.v) })),
     diarioDeSintomas: por("symptom").map((x) => ({ dia: x.day, pessoa: x.person, ...lerJsonSeguro(x.v) })),
     resultadosDeTestes: por("test").map((x) => ({ dia: x.day, pessoa: x.person, teste: x.k, resultado: x.v })),
     respostasDasPerguntas: por("checkin").map((x) => ({ dia: x.day, pessoa: x.person, pergunta: x.k, resposta: x.v })),
     refeicoesComidasEmParte: por("partial").map((x) => ({ dia: x.day, pessoa: x.person, refeicao: x.k, ...lerJsonSeguro(x.v) })),
+    itensTirados: itensTirados(vividos, (kind, dia, pid, id) => valor.get(`${kind}|${dia}|${pid}|${id}`)),
     refeicoesPuladas: por("skip").filter((x) => !valor.has(`eaten|${x.day}|${x.person}|${x.k}`)).map((x) => ({ dia: x.day, pessoa: x.person, refeicao: x.k })),
     trocasDeOpcao: por("swap").map((x) => ({ dia: x.day, pessoa: x.person, refeicao: x.k, opcaoEscolhida: Number(x.v) + 1 })),
     naoTreinou: por("trained").filter((x) => x.v === "0").map((x) => ({ dia: x.day, pessoa: x.person })),
@@ -142,6 +161,9 @@ async function contextoFamilia(env, a = {}) {
         ...por("day").filter((x) => x.person === p.id).map((x) => sintomaDoFechamento(x.day, x.v)).filter(Boolean)], hoje)])),
     adesao,
     comoLerAdesao: "percentual = refeições marcadas ÷ planejadas no período. percentualNosDiasComRegistro conta só os dias em que a pessoa anotou algo: a diferença entre os dois é app esquecido, não dieta furada. marcadasEmLote (3+ em 2 min: o 'comi o resto' das 21h30 ou a trava) e marcadasDepoisDoDia são marcações de memória: valem menos que as feitas na hora.",
+    comoLerPeso: "tendenciaDePeso: média das pesagens dos últimos 7 dias e inclinação das últimas 6 semanas (null = poucas pesagens). Decida calorias pela tendência, nunca pela diferença entre duas pesagens.",
+    comoLerItensTirados: "itensTirados: vezes em que a pessoa comeu a refeição sem o item ('tirou') e vezes em que ele veio numa refeição que ela comeu ('de'). Tirado em um terço das vezes ou mais: não repita no próximo plano; troque por outro que cumpra o mesmo papel ou refaça a conta sem ele, e diga ao Rafael o que saiu.",
+    comoLerFugas: "respostasDasPerguntas com pergunta 'fuga': a pessoa fechou o dia de uma vez e contou por alto o que comeu fora do plano ou por que não comeu. As refeições desligadas entram como puladas; a caloria do que foi comido no lugar não é conhecida, então não trate esse dia como déficit.",
     comoLerSintomas: "fechamentosDoDia: cada sintoma vai de 0 a 3 (soma até 15) e o Bristol de 1 a 7. perguntou=false quer dizer que o app não perguntou naquele dia: não leia como 'sem sintomas'. Ao pedir registro, use essas escalas.",
   };
 }

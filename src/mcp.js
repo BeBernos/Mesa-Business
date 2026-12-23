@@ -31,6 +31,8 @@ export const REGRAS = `Formato "plano-familia/2" (JSON). Regras:
 - A soma do dia de cada pessoa deve ficar a ±5% da meta do tipo de dia.
 - Todo nome de item deve estar em compras.categorias (Açougue, Hortifruti, Laticínios, Padaria, Mercearia, Congelados, Suplementos).
 - Carnes (Açougue): a família compra só na Swift da região do CEP 01000-000, que vende por peça ou em pacotes (500 g, 1 kg), não por grama como açougue. Monte a proteína do plano pelo que a Swift dessa região vende: some a carne da semana e feche em embalagens inteiras (diga quantos pacotes e de quanto), escolhendo cortes e porções que aproveitem o pacote aberto, sem sobra perdida.
+- Uma saída por semana já planejada para a família, num almoço ou jantar de sexta a domingo (salvo se o Rafael pedir diferente): "titulo" "Saída em família", itens do que pedir com a porção de cada um (ex.: pizza, 2 fatias, e salada) e uma "nota" curta de como escolher. As kcal da saída entram na conta do dia. Nada de caloria para o Theo. O que a família come fora vem em refeicoesComidasEmParte ("outra").
+- Item que a pessoa sempre tira não volta: em "itensTirados" do contexto, o que ela tirou em um terço das vezes ou mais sai do próximo plano ou é trocado por outro que cumpra o mesmo papel (ex.: salada de folhas por legume cozido). Refaça a soma do dia sem ele.
 - Teste de reintrodução: o alimento entra como item da refeição do dia, aparece em "testes" e num "avisos" do dia.
 - Textos (notas, avisos, regras): parágrafos curtos, **negrito** no essencial, sem HTML. notas.secao: "saude" (aba Saúde da
   pessoa) ou "plano" (aba Semana). tom: info | alerta | ok.

@@ -12,7 +12,7 @@ const palavras = (t) => sem(t).replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((
 
 /** Num registro já gravado ("2× Pizza + Café"), as comidas sem caloria conhecida: nem na tabela, nem pelo texto. */
 export function semValor(outra, itens) {
-  const partes = String(outra || "").split(" + ").map((p) => p.replace(/^[\d½]+× /, "").trim()).filter(Boolean);
+  const partes = String(outra || "").split(" + ").map((p) => p.replace(/^[\d½¼¾]+× /, "").trim()).filter(Boolean);
   if (partes.some((p) => /(^|\()(lanche|prato|doce|bebida|petisco), (leve|normal|exagerei)\)?$/i.test(p))) return []; // veio do Estimar: tem valor
   const nomes = new Set(itens.map((x) => x.nome));
   return partes.flatMap((p) => { if (nomes.has(p)) return []; const e = estimarTexto(p, itens); return e ? e.faltou : [p]; });

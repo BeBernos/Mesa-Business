@@ -9,6 +9,7 @@
 // por item, para dois celulares gravarem ao mesmo tempo sem um apagar o outro:
 //   dev:<id>      aparelho
 //   pk:<credId>   { pub, alg, device, name, created }  — desbloqueio por digital
+//   envio:<id>    { ok, falhou, morreu }  — último aviso que saiu e último que falhou, por aparelho
 //   soneca:<id>   { at, deviceId, payload }  — aviso adiado
 
 export const getJSON = async (env, key, def) => (await env.KV.get(key, "json")) ?? def;

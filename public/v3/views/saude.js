@@ -3,7 +3,7 @@
 import { S, hoje, rerender, diasVividos } from "../../js/state.js";
 import { log } from "../../js/sync.js";
 import { md } from "../../js/ui.js";
-import { comidaXSintoma, historicoTestes, veredito, VEREDITOS, notasDe, ddmm, DIAS_SEMANA, diaSemana } from "../../js/plan.js";
+import { comidaXSintoma, historicoTestes, veredito, VEREDITOS, notasDe, ddmm, difDias, tendenciaPeso, DIAS_SEMANA, diaSemana } from "../../js/plan.js";
 import { lerSintoma } from "../../js/tratamento.js";
 import { sintomaDoFechamento } from "../../js/diario.js";
 import { esc, icon, abrirFolha, fecharFolha, toast } from "../ui.js";
@@ -20,19 +20,24 @@ function pesos(p) {
   return [...m.entries()].sort(([a], [b]) => (a < b ? -1 : 1));
 }
 
-function linhaPeso(pts) {
+/** Pesagens em linha fraca e a média de 7 dias em linha cheia, no tempo de verdade (dias sem pesar ocupam o seu espaço). */
+function linhaPeso(pts, serie) {
   if (pts.length < 2) return "";
-  const vs = pts.map((x) => x[1]), mn = Math.min(...vs) - 0.3, mx = Math.max(...vs) + 0.3;
-  const xy = pts.map(([, v], i) => `${(i / (pts.length - 1)) * 300},${(1 - (v - mn) / (mx - mn)) * 60 + 4}`).join(" ");
-  return `<svg class="peso-linha" viewBox="0 0 300 68" preserveAspectRatio="none" role="img" aria-label="Peso: ${pts.map(([d, v]) => `${ddmm(d)} ${kg(v)} kg`).join(", ")}"><polyline points="${xy}"/></svg>`;
+  const vs = pts.map((x) => x[1]), mn = Math.min(...vs) - 0.3, mx = Math.max(...vs) + 0.3, dias = difDias(pts[0][0], pts[pts.length - 1][0]);
+  const xy = (l) => l.map(([d, v]) => `${(difDias(pts[0][0], d) / dias) * 300},${(1 - (v - mn) / (mx - mn)) * 60 + 4}`).join(" ");
+  return `<svg class="peso-linha" viewBox="0 0 300 68" preserveAspectRatio="none" role="img" aria-label="Peso: ${pts.map(([d, v]) => `${ddmm(d)} ${kg(v)} kg`).join(", ")}"><polyline class="cru" points="${xy(pts)}"/><polyline points="${xy(serie)}"/></svg>`;
 }
+/** "Tendência: cai 0,4 kg por semana" — a leitura que vale, não a diferença entre duas pesagens. */
+const lerTendencia = (t) => (t.porSemana == null ? "A tendência aparece com 3 pesagens em pelo menos duas semanas."
+  : `Tendência das últimas semanas: <b>${Math.abs(t.porSemana) < 0.1 ? "estável" : `${t.porSemana < 0 ? "cai" : "sobe"} ${kg(Math.abs(t.porSemana))} kg por semana`}</b>.`);
 
 export function secoesSaude(p) {
   const h = hoje();
   const ps = pesos(p), ult = ps[ps.length - 1], ant = ps[ps.length - 2];
   const delta = ult && ant ? Math.round((ult[1] - ant[1]) * 10) / 10 : null;
+  const t = p.crianca ? null : tendenciaPeso(ps); // criança cresce: tendência por semana não diz nada
   const peso = `<div class="sec" style="margin-top:1.25rem"><span>Peso</span>${p.peso?.meta ? `<span>meta ${esc(p.peso.meta)}</span>` : ""}</div>
-    <div class="glass card">${ult ? `<div class="lado-a-lado"><b class="num peso-v">${kg(ult[1])} kg</b><small class="muted">${delta == null ? "primeiro registro" : `${delta > 0 ? "+" : ""}${kg(delta)} kg desde ${ddmm(ant[0])}`} · ${ddmm(ult[0])}</small></div>${linhaPeso(ps.slice(-12))}`
+    <div class="glass card">${ult ? `<div class="lado-a-lado"><b class="num peso-v">${kg(ult[1])} kg</b><small class="muted">${delta == null ? "primeiro registro" : `${delta > 0 ? "+" : ""}${kg(delta)} kg desde ${ddmm(ant[0])}`} · ${ddmm(ult[0])}</small></div>${linhaPeso(ps.slice(-12), (t?.serie || []).slice(-12))}${t ? `<p class="muted" style="margin:.5rem 0 0">Média dos últimos 7 dias: <b class="num">${kg(t.media)} kg</b>. ${lerTendencia(t)}</p>` : ""}`
       : `<p class="muted" style="margin:0">Nenhum peso ainda. O Pulse manda o peso sozinho; dá para anotar aqui também.</p>`}
       <button class="btn" data-act="peso" style="margin-top:.625rem">${icon("scale", "sm")}Registrar peso</button></div>`;
 

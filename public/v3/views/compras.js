@@ -2,6 +2,7 @@
 // pelos preços da Cesta. Registro "shop"/"shopx" por período: sincroniza entre os celulares e dá para dividir no mercado.
 import { S, rerender, hoje, cor } from "../../js/state.js";
 import { semanas, listaDeCompras, fmtQtd, slug, custoDaLista, ddmm, somaDias } from "../../js/plan.js";
+import { naSwift } from "../../js/swift.js";
 import { log, LS } from "../../js/sync.js";
 import { md } from "../../js/ui.js";
 import { esc, icon, topo, toast } from "../ui.js";
@@ -55,12 +56,15 @@ export function render() {
   const custo = pc && custoDaLista(cats.filter((c) => c.categoria !== "Extras"), pc.precos);
   const qtd = (it) => (it.qtd != null ? esc(fmtQtd(it.qtd, it.unid)) : it.extra ? "" : "a gosto");
 
+  // a embalagem vale para a compra da família: separado por pessoa, a conta de pacotes não serve
+  const embalagem = (c, it) => { const e = !filtro && c.categoria === "Açougue" && it.unid === "g" && naSwift(it.nome, it.qtd); return e ? `<div class="sub">Swift: ${e.texto}${e.sobra >= 50 ? ` · sobram ~${Math.round(e.sobra / 10) * 10} g` : ""}</div>` : ""; };
+
   const secoes = cats.map((c) => {
     const its = c.itens.map((it) => ({ ...it, e: estado(per.chave, it.chave) })).filter((it) => it.e !== "casa").sort((a, b) => !!a.e - !!b.e);
     if (!its.length) return "";
     return `<div class="sec" style="margin-top:1.25rem"><span>${esc(c.categoria)}</span><span>${its.filter((x) => x.e).length}/${its.length}</span></div>
       <div class="rows">${its.map((it) => `<div class="row item-c ${it.e ? "pego" : ""}">
-        <button class="pegar" data-act="pegar" data-k="${esc(it.chave)}" aria-pressed="${!!it.e}"><span class="box">${icon("check", "sm")}</span><span class="grow">${esc(it.nome)}</span><span class="end num">${qtd(it)}</span></button>
+        <button class="pegar" data-act="pegar" data-k="${esc(it.chave)}" aria-pressed="${!!it.e}"><span class="box">${icon("check", "sm")}</span><span class="grow"><div>${esc(it.nome)}</div>${embalagem(c, it)}</span><span class="end num">${qtd(it)}</span></button>
         ${it.e ? "" : `<button class="btn txt" data-act="casa" data-k="${esc(it.chave)}" aria-label="Já tenho ${esc(it.nome)} em casa">${icon("archive", "sm")}</button>`}</div>`).join("")}</div>`;
   }).join("") + (emCasa.length ? `<div class="sec" style="margin-top:1.25rem"><span>Já tem em casa</span><span>${emCasa.length}</span></div>
       <div class="rows">${emCasa.map((it) => `<div class="row item-c casa"><span class="grow">${esc(it.nome)}</span><span class="end num">${qtd(it)}</span>

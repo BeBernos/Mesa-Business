@@ -3,6 +3,40 @@
 
 export const NOVIDADES = [
   {
+    versao: "3.0.21", data: "2026-12-23", titulo: "A tendência do peso, e avisos que não somem calados",
+    itens: [
+      "**Peso (no Diário):** agora aparecem a média dos últimos 7 dias e a tendência por semana. O peso muda até 1 kg de um dia para o outro por causa de água e sal: olhe a tendência. O Claude também usa ela.",
+      "**Só um celular troca o plano:** se alguém ligar “Eu atualizo o plano” (Ajustes → Notificações), os outros celulares não publicam, não voltam e não apagam planos. Se ninguém ligar, continua como antes. O Claude, pelo conector, não muda.",
+      "**Avisos de cada celular:** em Ajustes → Família e treino dá para ver quando saiu o último aviso de cada aparelho e se algum parou de receber.",
+    ],
+  },
+  {
+    versao: "3.0.20", data: "2026-12-23", titulo: "Carne em pacotes da Swift",
+    itens: [
+      "**Compras → Açougue:** embaixo de cada carne aparece como levar na Swift (pacotes de 500 g ou 1 kg, ou a peça) e quanto sobra. Os tamanhos são os do site da Swift; na loja pode variar.",
+      "Vale para a lista da família. Separada por pessoa, a lista continua só em gramas.",
+      "**O que você sempre tira sai do plano:** o Claude agora recebe a lista do que cada um deixa de fora (3 vezes ou mais) e troca por outra coisa no próximo plano.",
+    ],
+  },
+  {
+    versao: "3.0.19", data: "2026-12-23", titulo: "Comemos fora: anote uma vez para todos",
+    itens: [
+      "**Hoje → + → Comemos fora:** escolha o que comeu e diga quem estava junto. A Mesa anota para todos de uma vez, e o Desfazer também vale para todos.",
+      "**A porção de cada um:** metade, igual ou 1½ da sua. Para o Theo, só como ele comeu, sem calorias.",
+      "**Pratos do Outback e do Applebee's** na busca, e o chocolate da Lugano. Os valores são aproximados: os dos restaurantes vêm do cardápio dos Estados Unidos.",
+      "**No próximo plano:** o Claude já deixa uma saída da família por semana planejada, com um guia do que pedir.",
+    ],
+  },
+  {
+    versao: "3.0.18", data: "2026-12-23", titulo: "O dia inteiro num toque",
+    itens: [
+      "**No celular da Marina, a partir das 20h:** um cartão na Hoje fecha de uma vez o que ficou sem marcar. Para ela: **Segui**, **Em parte** ou **Fugi**. Para o Theo: comeu bem, comeu pouco ou não quis.",
+      "**Esqueceu à noite?** O mesmo cartão aparece no dia seguinte, com “Como foi ontem?”.",
+      "**Em parte e Fugi** abrem uma lista curta para dizer o que foi comido e o que atrapalhou (doce, sem tempo, não gostei). O Claude lê isso no próximo plano.",
+      "Conta para a trava como qualquer marcação.",
+    ],
+  },
+  {
     versao: "3.0.17", data: "2026-12-23", titulo: "Mais firme por dentro",
     itens: [
       "**Dois celulares ao mesmo tempo:** mudar um ajuste em um celular não desfaz mais o que o outro acabou de mudar, e o que um marca chega sempre ao outro.",

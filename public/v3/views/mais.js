@@ -38,6 +38,7 @@ function opcoes() {
     ${linha("mais-sintoma", "heart-pulse", "Sintoma", "Inchaço, gases, dor, refluxo, cansaço…")}
     ${tratamentoAtivo(S.pessoa) ? linha("mais-efeito", "pill", "Efeito colateral do tratamento") : ""}
     ${crianca() ? "" : linha("mais-agua", "droplet", "Um copo d'água", "+250 ml")}
+    ${crianca() ? "" : linha("mais-fora", "utensils", "Comemos fora", "Pizza, hambúrguer, restaurante: para quem estava junto")}
     ${linha("mais-alerta", "triangle-alert", "Sinal de alerta", "Sangue nas fezes, febre, perda de peso, dor à noite")}</div>`;
 }
 
