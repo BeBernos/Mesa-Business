@@ -608,6 +608,28 @@ await p.waitForSelector(".tl");
 await pausa(500);
 ok(!(await p.isVisible("dialog.folha")), "e não reaparecem depois de vistas");
 
+// ---------- abrir o app: um carregamento só ----------
+await p.evaluate(() => navigator.serviceWorker.ready);
+const espia = await ctx.newPage();
+await espia.addInitScript(() => {
+  const d = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+  let ultimo = null;
+  window.__desenhos = { total: 0, repetidos: 0 };
+  Object.defineProperty(Element.prototype, "innerHTML", { ...d, set(v) {
+    if (this.id === "app") { window.__desenhos.total++; if (v === ultimo) window.__desenhos.repetidos++; ultimo = v; }
+    d.set.call(this, v);
+  } });
+});
+let paginas = 0;
+espia.on("framenavigated", () => paginas++);
+await espia.goto(base + "/");
+await espia.waitForSelector(".tl");
+await pausa(2500);
+const des = await espia.evaluate(() => window.__desenhos);
+ok(paginas === 1, `abrir pelo ícone carrega uma página só (${paginas})`);
+ok(des.total > 0 && des.repetidos === 0, `abrir não redesenha a mesma tela (${des.repetidos} repetidos de ${des.total})`);
+await espia.close();
+
 // ---------- etapas das tarefas seguintes entram aqui ----------
 
 // ---------- Ajustes completos (Fase 8) — o que era da Mesa antiga ----------

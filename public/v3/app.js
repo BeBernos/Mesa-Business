@@ -62,6 +62,7 @@ const soltou = (e) => { tocando = e.touches.length; if (!tocando && pendente) { 
 addEventListener("touchend", soltou, { capture: true, passive: true });
 addEventListener("touchcancel", soltou, { capture: true, passive: true });
 
+let ultimoHtml = "", desenhado = null;
 function render() {
   if (bloqueio.bloqueado()) return;
   if (tocando) { pendente = true; return; }
@@ -75,7 +76,13 @@ function render() {
   else html = S.carregando ? `<div class="loader" aria-label="Carregando"><i></i><i></i><i></i></div>` : vazio();
   // vendo outro plano (histórico ou o próximo): faixa para voltar ao plano atual
   if (S.viewing && S.plano && !SEM_PLANO.has(r)) html = `<div class="page vendo"><div class="glass card aviso-dia alerta lado-a-lado"><span>Vendo <b>${S.planoInfo?.title || "outro plano"}</b></span><button class="btn" data-act="voltar-atual">Voltar ao atual</button></div></div>` + html;
-  $("#app").innerHTML = html + (r === "catalogo" ? "" : nav(r));
+  html += r === "catalogo" ? "" : nav(r);
+  // nada mudou: não troca a tela (ao abrir, cada resposta do servidor pede um redesenho, e a tela piscava várias vezes).
+  // A tela de entrada também escreve em #app: por isso confere se o que está lá ainda é o desenho daqui
+  const app = $("#app");
+  if (html === ultimoHtml && app.firstElementChild === desenhado) return;
+  app.innerHTML = ultimoHtml = html;
+  desenhado = app.firstElementChild;
   animar();
 }
 setRender(render);
@@ -155,7 +162,9 @@ async function carregarPlano() {
     if (!S.data || !diaAberto(S.data)) S.data = dataInicial(S.plano);
     const antes = carregarAnteriores();
     // no celular da trava espera: sem os dias do plano anterior, ela apareceria presa por um instante
-    if (S.cfg?.viewPerson === DONA) await antes; else antes.then((n) => n && render());
+    // nos outros espera só um instante (costumam estar guardados), para a faixa de dias não pular logo depois de abrir
+    if (S.cfg?.viewPerson === DONA) await antes;
+    else { await Promise.race([antes, new Promise((ok) => setTimeout(ok, 300))]); antes.then((n) => n && render()); }
   }
   render();
 }
