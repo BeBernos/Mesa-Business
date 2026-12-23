@@ -1,9 +1,25 @@
 // Mesa proativa: o app nota o que falta e pergunta na hora certa, com resposta direto na notificação.
 // Função pura (testada): recebe os fatos do dia de uma pessoa e devolve as perguntas daquele minuto.
 // Cada resposta já leva as gravações prontas ("ops" do registro) — o service worker só repassa.
-// Limites (no Worker): no máximo 2 por pessoa por dia, cada pergunta uma vez por dia, só nos horários abaixo.
+// Limites (no Worker): TETO por pessoa por dia somando perguntas e água, cada pergunta uma vez por dia, só nos horários
+// abaixo. A da noite ("noite") fica fora do teto e da pausa: é a que fecha o dia.
 
 export const HORARIOS = ["10:00", "10:30", "15:30", "19:00", "20:00", "21:30"];
+
+export const TETO = 3;
+const IGNORADOS = 7; // avisos seguidos sem resposta até pausar aquele tipo
+const PAUSA = 7; // dias
+
+/**
+ * Tipo de aviso que a pessoa ignora para de chegar por uma semana. e: { at do último enviado, n ignorados seguidos,
+ * ate = fim da pausa }; respondeu: anotou algo daquele tipo depois do último. → { envia, e (novo estado) }
+ */
+export function insistir(e, respondeu, agora, hoje) {
+  if (!e?.at || respondeu) return { envia: true, e: { at: agora, n: 0 } };
+  if (e.ate > hoje) return { envia: false, e };
+  const n = e.ate ? 1 : e.n + 1;
+  return n >= IGNORADOS ? { envia: false, e: { at: e.at, n: 0, ate: somaDias(hoje, PAUSA) } } : { envia: true, e: { at: agora, n } };
+}
 
 const somaDias = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const difDias = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);

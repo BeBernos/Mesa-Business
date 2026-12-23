@@ -94,6 +94,7 @@ Duas famílias, as duas embutidas no app (`/fonts`):
 | **Chips** (`.chip`) | Filtros, tipos | Pílula pequena; `.on` acesa; usados como abas leves (semanas, meses, pessoas). |
 | **Linhas** (`.rows` / `.row`) | Ajustes, listas | Grupo com cantos de `1rem`, linhas separadas por `--line`, ícone à esquerda e seta à direita. |
 | **Cartão do celular** (`.perfil`) | Ajustes | Avatar com a inicial na cor de quem o celular abre, nome do aparelho e a quem avisa. |
+| **Resposta ao aviso** (`.aviso-respostas`) | Ao tocar numa notificação | Folha com o texto do aviso e um botão por resposta, largura toda, um embaixo do outro; o primeiro com o gradiente. Aparece até por cima da tela de entrada. |
 | **Avisos do dia** (`.aviso-dia`) | Hoje | Cartões de vidro; `.alerta` com borda quente; `.medico` para sinais que pedem consulta. |
 | **Trava da marcação** (`.aviso-dia.trava`) | Hoje (só no celular da Marina) | Cadeado + o que falta marcar (dela e do Theo), com **Comi** e **Pulei** em cada linha; embaixo, quantos dias faltam para soltar. |
 | **Botão flutuante** (`.fab`) | Hoje | O "+" para anotar sintoma, água ou efeito. |
