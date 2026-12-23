@@ -13,13 +13,16 @@ const lerJson = (v) => { try { return JSON.parse(v); } catch (e) { return {}; } 
  * f: { hm "HH:MM", dow (0 = domingo), hoje, pid, nome, refeicoes: [{ t, name, key }] (as de hoje),
  *      linhas: [{ kind, day, k, v }] (registro da pessoa, últimos dias), testes: [{ alimento, n, k, data }] (doses de ontem e anteontem),
  *      testesHoje: [{ alimento, n, quantidade, refeicao }] (doses de hoje),
+ *      dependentes: [{ pid, nome, refeicoes, linhas }] (de quem a pessoa também marca: as crianças, no celular da Marina),
  *      ultimaSumido: data da última pergunta "sumido" ou null }
  */
 export function perguntasDoMomento(f) {
   const { hm, dow, hoje, pid, nome } = f;
   const ontem = somaDias(hoje, -1);
   const tem = (kind, day, k) => f.linhas.some((l) => l.kind === kind && l.day === day && (k === undefined || l.k === k));
-  const op = (kind, day, k, v) => ({ kind, day, person: pid, k, v });
+  const op = (kind, day, k, v, person = pid) => ({ kind, day, person, k, v });
+  // refeições de hoje sem resposta ("pulei" também é resposta), com as gravações de "comi"
+  const semMarcar = (refeicoes, linhas) => refeicoes.filter((m) => m.key && !linhas.some((l) => (l.kind === "eaten" || l.kind === "skip") && l.day === hoje && l.k === m.key));
   const pergunta = (id, title, body, respostas, url = "/?aba=saude") => ({ id, payload: { kind: "pergunta", title, body, tag: `pro-${id}-${hoje}`, url, respostas } });
   const out = [];
 
@@ -57,7 +60,7 @@ export function perguntasDoMomento(f) {
 
   if (hm === "15:30") {
     const ateAgora = f.refeicoes.filter((m) => m.t <= "15:00" && m.key);
-    if (ateAgora.length && !f.linhas.some((l) => l.kind === "eaten" && l.day === hoje)) {
+    if (ateAgora.length && semMarcar(ateAgora, f.linhas).length === ateAgora.length) {
       out.push(pergunta("dia", `Como está indo o dia, ${nome}?`, "Ainda não marcou nenhuma refeição hoje.", [
         { titulo: "✅ Comi tudo certo", ops: ateAgora.map((m) => op("eaten", hoje, m.key, "1")) },
         { titulo: "Abrir a Mesa", abrir: "/?aba=hoje" },
@@ -82,12 +85,16 @@ export function perguntasDoMomento(f) {
   }
 
   // 21:30: a mesma hora do cartão "Como foi o dia?" da nova Mesa (que grava "day")
-  if (hm === "21:30" && !tem("feedback", hoje, "dia") && !tem("checkin", hoje, "dia") && !tem("day", hoje)) {
+  const fechado = tem("feedback", hoje, "dia") || tem("checkin", hoje, "dia") || tem("day", hoje);
+  const deles = hm === "21:30" ? (f.dependentes || []).map((d) => ({ ...d, faltam: semMarcar(d.refeicoes, d.linhas) })).filter((d) => d.faltam.length) : [];
+  if (hm === "21:30" && (!fechado || deles.length)) {
     // refeições do dia ainda sem marcação: um toque fecha o dia (o Android mostra só 2 botões)
-    const faltam = f.refeicoes.filter((m) => m.key && !tem("eaten", hoje, m.key));
-    out.push(faltam.length
-      ? pergunta("noite", `Como foi o dia, ${nome}?`, `Faltam ${faltam.length} refeiç${faltam.length === 1 ? "ão" : "ões"} sem marcar. Seguiu o plano?`, [
-        { titulo: "✅ Comi o resto do plano", ops: [...faltam.map((m) => op("eaten", hoje, m.key, "1")), op("checkin", hoje, "dia", "bom")] },
+    const faltam = semMarcar(f.refeicoes, f.linhas), n = faltam.length + deles.reduce((a, d) => a + d.faltam.length, 0);
+    const quem = deles.length ? ` (${[faltam.length && `${faltam.length} de ${nome}`, ...deles.map((d) => `${d.faltam.length} de ${d.nome}`)].filter(Boolean).join(", ")})` : "";
+    out.push(n
+      ? pergunta("noite", `Como foi o dia, ${nome}?`, `${n === 1 ? "Falta 1 refeição" : `Faltam ${n} refeições`} sem marcar${quem}. ${deles.length ? "Seguiram" : "Seguiu"} o plano?`, [
+        { titulo: deles.length ? "✅ Comemos o resto do plano" : "✅ Comi o resto do plano", ops: [...faltam.map((m) => op("eaten", hoje, m.key, "1")),
+          ...deles.flatMap((d) => d.faltam.flatMap((m) => [op("eaten", hoje, m.key, "1", d.pid), op("aceite", hoje, m.key, "bem", d.pid)])), ...(fechado ? [] : [op("checkin", hoje, "dia", "bom")])] },
         { titulo: "✏️ Ajustar", abrir: "/?aba=hoje" },
       ], "/?aba=hoje")
       : pergunta("noite", `Como foi o dia, ${nome}?`, "Energia, fome e intestino: 10 segundos que ajudam o próximo plano.", [

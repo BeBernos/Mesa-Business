@@ -10,6 +10,14 @@ const VAZIAS = new Set("de do da dos das com sem um uma uns umas meio meia pedac
 const NUMEROS = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, meio: 0.5, meia: 0.5 };
 const palavras = (t) => sem(t).replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 1 && !/^\d/.test(w)).map(raiz).filter((w) => !VAZIAS.has(w));
 
+/** Num registro já gravado ("2× Pizza + Café"), as comidas sem caloria conhecida: nem na tabela, nem pelo texto. */
+export function semValor(outra, itens) {
+  const partes = String(outra || "").split(" + ").map((p) => p.replace(/^[\d½]+× /, "").trim()).filter(Boolean);
+  if (partes.some((p) => /(^|\()(lanche|prato|doce|bebida|petisco), (leve|normal|exagerei)\)?$/i.test(p))) return []; // veio do Estimar: tem valor
+  const nomes = new Set(itens.map((x) => x.nome));
+  return partes.flatMap((p) => { if (nomes.has(p)) return []; const e = estimarTexto(p, itens); return e ? e.faltou : [p]; });
+}
+
 /** Divide o texto em partes ("," "+" " e " " com ") e casa cada uma com o item da tabela que divide mais palavras. */
 /** itens: [{ nome, porcao, kcal, proteina, carbo, gordura, grupo }] (a tabela já lida). */
 export function estimarTexto(texto, itens) {

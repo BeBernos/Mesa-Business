@@ -333,6 +333,12 @@ export function extrairJson(texto) {
 
 // ---------- consultas usadas pelas telas ----------
 export const pessoaDe = (plano, id) => plano.pessoas.find((p) => p.id === id) || plano.pessoas[0];
+/** Entrada do histórico (mais novo primeiro) do plano que valia em `data`: o último publicado até aquele dia; se todos
+ *  chegaram depois, o que chegou primeiro. diaLocal(ms) → "AAAA-MM-DD" no fuso da família. */
+export function planoDoDia(historico, data, diaLocal) {
+  const cobrem = (historico || []).filter((h) => h.kind === "v2" && h.from <= data && data <= h.to);
+  return cobrem.find((h) => diaLocal(h.uploadedAt || 0) <= data) || cobrem[cobrem.length - 1] || null;
+}
 export const diaDe = (plano, data) => plano.dias.find((d) => d.data === data) || null;
 
 export function metaDoDia(plano, pid, tipo) {
@@ -380,7 +386,7 @@ export function comidoNoDia(plano, data, pid, get) {
 const NIVEL_SINTOMA = { leve: 1, moderado: 2, forte: 3 };
 /**
  * Alimentos que aparecem mais nos dias com sintoma. Só um padrão para conversar com o Claude, não uma prova.
- * get(kind, data, mealId); sintomas: [{ day, nivel, hora }]. Um sintoma de manhã (antes das 12h) conta também para o dia anterior.
+ * plano: só `dias` é usado (dá para juntar os dias de vários planos). get(kind, data, mealId); sintomas: [{ day, nivel, hora }]. Um sintoma de manhã (antes das 12h) conta também para o dia anterior.
  * → [{ alimento, dias, comSintoma, semEle, semEleComSintoma }] (até 5, o mais forte primeiro)
  */
 export function comidaXSintoma(plano, pid, get, sintomas, ate) {

@@ -1,6 +1,6 @@
 // Plano (spec §7.7): a semana em grade (dias × refeições), o mês por semanas, a busca ("quando tem frango?"),
 // imprimir a semana e o fechamento do mês com o pedido do próximo plano ao Claude.
-import { S, rerender, hoje, resumoDia, comeu, pesoRecente, agoraMin, minDe } from "../../js/state.js";
+import { S, rerender, hoje, resumoDia, comeu, pulou, pesoRecente, agoraMin, minDe } from "../../js/state.js";
 import { log } from "../../js/sync.js";
 import { semanas, listaDeCompras, buscarNoPlano, fmtQtd, DIAS_SEMANA, diaSemana, ddmm, metaAgua, somaDias, custoDaLista, quantidadesDoLote, notasDe, pessoaDe } from "../../js/plan.js";
 import { passo, md } from "../../js/ui.js";
@@ -18,13 +18,14 @@ function semanaAberta() {
   return ws.find((w) => w.n === sel) || ws.find((w) => hoje() >= w.de && hoje() <= w.ate) || ws.find((w) => hoje() < w.de) || ws[ws.length - 1];
 }
 
-/** Bolinha de uma refeição: comi (cheia), passou sem marcar (contorno), troquei (marca), ainda vai ser (apagada). */
+/** Bolinha de uma refeição: comi (cheia), pulei (traço), passou sem marcar (contorno), troquei (marca), ainda vai ser (apagada). */
 function bola(d, m) {
   const feito = comeu(d, S.pessoa, m.id);
   const troca = Number(log.get("swap", d, S.pessoa, m.id)?.v || 0) > 0;
   const passou = d < hoje() || (d === hoje() && minDe(m.hora) < agoraMin() - 60);
-  const estado = feito ? "comi" : passou ? "pulei" : "vem";
-  return `<i class="bola ${estado} ${troca ? "troca" : ""}" title="${esc(m.nome)}: ${estado === "comi" ? "comi" : estado === "pulei" ? "sem marcar" : "ainda vai ser"}${troca ? " · trocada" : ""}"></i>`;
+  const pulo = pulou(d, S.pessoa, m.id);
+  const estado = feito ? "comi" : pulo ? "pulo" : passou ? "pulei" : "vem";
+  return `<i class="bola ${estado} ${troca ? "troca" : ""}" title="${esc(m.nome)}: ${estado === "comi" ? "comi" : pulo ? "pulei" : estado === "pulei" ? "sem marcar" : "ainda vai ser"}${troca ? " · trocada" : ""}"></i>`;
 }
 
 function grade(w) {
@@ -58,7 +59,7 @@ export function render() {
     <div class="chips" role="tablist">${ws.map((x) => `<button class="chip ${x.n === w.n ? "on" : ""}" role="tab" aria-selected="${x.n === w.n}" data-act="plano-semana" data-n="${x.n}">Sem ${x.n}</button>`).join("")}</div>
     <div class="sec" style="margin-top:.75rem"><span>Semana ${w.n} · ${ddmm(w.de)} a ${ddmm(w.ate)}</span><span>${esc(p.nome)}</span></div>
     ${grade(w)}
-    <p class="muted legenda-g"><i class="bola comi"></i>comi <i class="bola pulei"></i>sem marcar <i class="bola vem troca"></i>trocada · toque no dia para abrir</p>
+    <p class="muted legenda-g"><i class="bola comi"></i>comi <i class="bola pulo"></i>pulei <i class="bola pulei"></i>sem marcar <i class="bola vem troca"></i>trocada · toque no dia para abrir</p>
     <div class="go" style="margin-top:.75rem"><button class="btn" data-act="imprimir">${icon("printer", "sm")}Imprimir a semana</button>
       <button class="btn" data-act="fechar-mes">${icon("chart-line", "sm")}Fechar o mês</button></div>
     ${S.plano.lotes.length ? `<div class="sec" style="margin-top:1.25rem"><span>Cozinha da semana</span></div><div class="rows">${S.plano.lotes.map((l, i) => `<button class="row" data-act="lote" data-i="${i}">${icon("cooking-pot")}<span class="grow"><div>${esc(l.titulo)}</div><div class="sub">${l.passos.length} passos${l.quando ? ` · ${esc(l.quando)}` : ""}</div></span>${icon("chevron-right")}</button>`).join("")}</div>` : ""}
@@ -109,7 +110,8 @@ function abrirFecharMes() {
       const a = Number(log.get("water", d.data, p.id)?.v || 0);
       if (a > 0) { agua += a; diasAgua++; }
       const f = log.get("day", d.data, p.id);
-      if (f) { nFech++; sint += notaSintomasDia(lerDia(f.v)); }
+      const fd = f && lerDia(f.v);
+      if (fd?.perguntou) { nFech++; sint += notaSintomasDia(fd); }
     }
     const pesos = log.all("weight", (x) => x.person === p.id && x.day >= S.plano.inicio && x.day <= hj && Number(x.v) > 0).sort((a, b) => (a.day < b.day ? -1 : 1));
     const kg = (v) => String(Number(v)).replace(".", ",");

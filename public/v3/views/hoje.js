@@ -1,6 +1,6 @@
 // Hoje: um dia = uma linha do tempo. Anéis, garrafa, macros, avisos do dia, refeições (tocar no corpo abre a ficha,
 // tocar no círculo marca, segurar abre as ações), preparo e regras. Grava pelas regras de js/acoes.js.
-import { S, hoje, agoraMin, minDe, resumoDia, comeu, pulou, pesoRecente, rerender, futuro, AVISO_FUTURO } from "../../js/state.js";
+import { S, hoje, agoraMin, minDe, resumoDia, diaAberto, planoDe, comeu, marcada, pesoRecente, rerender, futuro, AVISO_FUTURO } from "../../js/state.js";
 import { log, LS } from "../../js/sync.js";
 import { md } from "../../js/ui.js";
 import { foto, restaurar, alternarComi, alternarPulei, somarAgua } from "../../js/acoes.js";
@@ -25,7 +25,7 @@ function semana() {
   const seg = somaDias(S.data, -((diaSemana(S.data) + 6) % 7));
   const h = hoje();
   return Array.from({ length: 7 }, (_, i) => somaDias(seg, i))
-    .filter((d) => S.plano.dias.some((x) => x.data === d))
+    .filter(diaAberto)
     .map((d) => ({ data: d, rotulo: cap(DIAS_SEMANA[diaSemana(d)].slice(0, 3).toLowerCase()), n: +d.slice(8, 10), past: d < h }));
 }
 
@@ -114,8 +114,8 @@ function avisosDoDia(r, p, futuro) {
 
 // ---------- trava da marcação (regras em js/trava.js): só no celular que abre na Marina ----------
 const CTX = {
-  refeicoes: (d, pid) => diaDe(S.plano, d)?.refeicoes[pid] || [],
-  marcada: (d, pid, id) => !!(log.get("eaten", d, pid, id) || log.get("skip", d, pid, id)),
+  refeicoes: (d, pid) => diaDe(planoDe(d), d)?.refeicoes[pid] || [],
+  marcada,
 };
 /** null = sem trava aqui; { solta, seq, hora?, dia?, falta? } (sem hora = o dia está livre). */
 function estadoTrava() {
@@ -156,6 +156,7 @@ export function render() {
       carbo: base.carbo, metaCarbo: r.plano.carbo, gord: base.gordura, metaGord: r.plano.gordura, rotulo: futuro ? "kcal no plano" : "" })}
       ${futuro ? "" : garrafa({ ml, meta: metaMl })}</div>
     ${(() => { const n = futuro ? 0 : sequenciaAgua(metaMl); return n >= 3 ? `<div class="hoje-agua">${icon("droplet", "sm")}${n} dias seguidos na meta da água</div>` : ""; })()}
+    ${!futuro && r.incompleto.length ? `<p class="muted">Total incompleto: falta a caloria de ${esc(r.incompleto.join(", "))}.</p>` : ""}
     ${macros({ feito: base, meta: { proteina: r.meta.proteina, carbo: r.plano.carbo, gordura: r.plano.gordura } })}`;
 
   const tv = estadoTrava();
@@ -163,7 +164,7 @@ export function render() {
   const agora = agoraMin();
   // o horário que a tela mostra (o treino do Pulse pode adiantar ou atrasar o pré/pós-treino) também decide o "agora"
   const horas = refs.map((m) => (!r.naoTreinou && r.pulse?.treino && horaPeloPulse(m, r.pulse.hora)) || m.hora);
-  const vez = ehHoje ? refs.find((m, i) => !comeu(S.data, S.pessoa, m.id) && !pulou(S.data, S.pessoa, m.id) && minDe(horas[i]) >= agora - 45) : null;
+  const vez = ehHoje ? refs.find((m, i) => !marcada(S.data, S.pessoa, m.id) && minDe(horas[i]) >= agora - 45) : null;
   const feitas = r.refeicoes.filter((m) => comeu(S.data, S.pessoa, m.id)).length;
   const itens = refs.map((m, i) => {
     const v = { id: m.id, hora: horas[i], nome: m.nome, kcal: m.kcal, desc: m.titulo || m.itens.map((it) => it.nome.toLowerCase()).join(", "), extra: extraDoCartao(m),
@@ -219,10 +220,10 @@ function marcarPulei(data, pessoa, id) {
 
 // ---------- antes de ir para amanhã: como foi hoje? (uma vez por dia, por pessoa; nunca trava) ----------
 let PA = null;
-/** Refeições de hoje que já passaram do horário e estão sem marcar. */
+/** Refeições de hoje que já passaram do horário e estão sem marcar (comi ou pulei). */
 export const pendentesDeHoje = (pid = S.pessoa) => {
   const agora = agoraMin();
-  return resumoDia(hoje(), pid).refeicoes.filter((m) => minDe(m.hora) <= agora && !comeu(hoje(), pid, m.id));
+  return resumoDia(hoje(), pid).refeicoes.filter((m) => minDe(m.hora) <= agora && !marcada(hoje(), pid, m.id));
 };
 function irPara(d, depois) {
   const h = hoje(), chave = `mesa.perguntouAmanha.${S.pessoa}`;
@@ -230,7 +231,7 @@ function irPara(d, depois) {
   if (!pend.length) { S.data = d; rerender(); return depois?.(); }
   LS.set(chave, h);
   PA = { alvo: d, pend };
-  const vem = resumoDia(h, S.pessoa).refeicoes.filter((m) => minDe(m.hora) > agoraMin() && !comeu(h, S.pessoa, m.id));
+  const vem = resumoDia(h, S.pessoa).refeicoes.filter((m) => minDe(m.hora) > agoraMin() && !marcada(h, S.pessoa, m.id));
   const n = pend.length;
   abrirFolha(`<small class="muted">${esc(dataLonga(h))} · ${esc(S.plano.pessoas.find((x) => x.id === S.pessoa)?.nome || "")}</small>
     <h2 class="h2">Antes de ver amanhã: como foi hoje?</h2>
@@ -287,7 +288,7 @@ export const acts = {
   "amanha-comi": () => {
     const { pessoa } = S, h = hoje(), kid = !!S.plano.pessoas.find((x) => x.id === pessoa)?.crianca;
     const fotos = PA.pend.map((m) => [m.id, foto(h, pessoa, m.id)]);
-    PA.pend.forEach((m) => { if (!comeu(h, pessoa, m.id)) alternarComi(h, pessoa, m.id, kid); });
+    PA.pend.forEach((m) => { if (!marcada(h, pessoa, m.id)) alternarComi(h, pessoa, m.id, kid); });
     const alvo = PA.alvo; fecharFolha(); S.data = alvo; rerender();
     toast(`${fotos.length === 1 ? "Marcada" : `${fotos.length} marcadas`}. Agora, amanhã`, () => fotos.forEach(([id, f]) => restaurar(h, pessoa, id, f)));
   },
@@ -335,8 +336,9 @@ addEventListener("touchend", () => {
   if (!x) return;
   if (x.topo && x.dy > 90 && Math.abs(x.dy) > Math.abs(x.dx) * 1.5) return dispatchEvent(new Event("mesa:atualizar"));
   if (Math.abs(x.dx) > 70 && Math.abs(x.dy) < 45) {
-    const d = S.plano.dias[S.plano.dias.findIndex((d) => d.data === S.data) + (x.dx < 0 ? 1 : -1)];
+    // o dia vizinho com cardápio (dias de folga no meio do plano são pulados)
+    const d = Array.from({ length: 7 }, (_, i) => somaDias(S.data, (x.dx < 0 ? 1 : -1) * (i + 1))).find(diaAberto);
     if (!d) return;
-    irPara(d.data, () => document.querySelector(".tl")?.animate([{ opacity: 0, transform: `translateX(${x.dx < 0 ? 24 : -24}px)` }, { opacity: 1, transform: "none" }], { duration: 180, easing: "ease-out" }));
+    irPara(d, () => document.querySelector(".tl")?.animate([{ opacity: 0, transform: `translateX(${x.dx < 0 ? 24 : -24}px)` }, { opacity: 1, transform: "none" }], { duration: 180, easing: "ease-out" }));
   }
 });

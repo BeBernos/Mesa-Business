@@ -7,18 +7,26 @@ const entre = (v, a, b) => (Number.isInteger(v) && v >= a && v <= b ? v : null);
 export const HUMORES = { bem: "😊", mais_ou_menos: "😐", mal: "😣" };
 export const FOMES = { pouca: "pouca", bem: "na medida", muita: "muita" };
 
-/** Fechamento do dia validado: { humor, fome, texto, sintomas: { tipo: 0–3 }, bristol 1–7, energia 1–5 }. */
+/** Fechamento do dia validado: { humor, fome, texto, sintomas: { tipo: 0–3 }, bristol 1–7, energia 1–5, perguntou }.
+ *  perguntou = a tela mostrou Bristol e sintomas; sem isso, "nenhum sintoma" quer dizer "ninguém perguntou". */
 export function lerDia(v) {
   let o = {};
   try { o = (typeof v === "string" ? JSON.parse(v) : v) || {}; } catch (e) { o = {}; }
   const sintomas = {};
   for (const [k, n] of Object.entries(o.sintomas || {})) if (SINTOMAS[k] && Number.isFinite(Number(n))) sintomas[k] = Math.max(0, Math.min(3, Math.round(Number(n))));
+  const bristol = entre(Number(o.bristol), 1, 7);
   return { humor: HUMORES[o.humor] ? o.humor : null, fome: FOMES[o.fome] ? o.fome : null, texto: str(o.texto, 280), sintomas,
-    bristol: entre(Number(o.bristol), 1, 7), energia: entre(Number(o.energia), 1, 5) };
+    bristol, energia: entre(Number(o.energia), 1, 5), perguntou: o.perguntou === true || bristol != null || Object.keys(sintomas).length > 0 };
 }
 
 /** Soma das notas 0–3 dos sintomas no fechamento do dia (0 = nada). */
 export const notaSintomasDia = (f) => Object.values(f?.sintomas || {}).reduce((a, n) => a + (Number(n) || 0), 0);
+
+/** Fechamento do dia como sintoma para o comida × sintoma ({ day, nivel }), pela nota mais alta; null = dia sem sintoma. */
+export function sintomaDoFechamento(day, v) {
+  const nivel = [null, "leve", "moderado", "forte"][Math.max(0, ...Object.values(lerDia(v).sintomas))];
+  return nivel ? { day, nivel } : null;
+}
 
 /** Segunda-feira da semana de `data` (semana de segunda a domingo). */
 export function segundaDe(data) {
@@ -27,11 +35,11 @@ export function segundaDe(data) {
   return d.toISOString().slice(0, 10);
 }
 
-/** Média da nota de sintomas por semana, só dos dias fechados: [{ semana, media, dias }] em ordem. */
+/** Média da nota de sintomas por semana, só dos dias fechados em que a tela perguntou: [{ semana, media, dias }] em ordem. */
 export function mediasPorSemana(dias) {
   const por = new Map();
   for (const d of dias) {
-    if (!d.fechamento) continue;
+    if (!d.fechamento || d.fechamento.perguntou === false) continue;
     const s = segundaDe(d.data);
     if (!por.has(s)) por.set(s, []);
     por.get(s).push(notaSintomasDia(d.fechamento));
@@ -80,6 +88,7 @@ export function pedidoDeAnalise({ nome, pessoa, de, ate, oque = "a semana", mes 
   const familia = pessoa === "familia" || nome === "família";
   return `Analise ${oque} ${familia ? "da família inteira (cada pessoa e o que é da casa toda, como compras e refeições juntos)" : `de ${nome}`} na Mesa (${de} a ${ate}). ` +
     `Use contexto_da_familia com de="${de}" e ate="${ate}" para ler os fechamentos do dia e da semana, adesão, água, sintomas, tratamento e doses. ` +
+    `Sintomas do fechamento vão de 0 a 3 cada e Bristol de 1 a 7: use essas escalas, e "perguntou: false" quer dizer que o app não perguntou. ` +
     `Diga em linguagem simples o que funcionou, o que não funcionou e o que mudar ${mes ? "no próximo mês" : "na próxima semana"}. ` +
     `Depois grave a análise no app com gravar_analise${pessoa ? ` e pessoa="${pessoa}"` : ""} (primeiro com so_validar=true, mostre o texto e só grave depois que eu confirmar).`;
 }

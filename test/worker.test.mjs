@@ -539,6 +539,18 @@ test("Mesa proativa: regras das perguntas", async () => {
   assert.equal(dia.id, "dia");
   assert.deepEqual(dia.payload.respostas[0].ops.map((o) => o.k), ["0700-cafe", "1300-almoco"], "'comi tudo certo' marca as refeições até agora");
   assert.deepEqual(ids({ hm: "15:30", linhas: [{ kind: "eaten", day: "2026-11-11", k: "0700-cafe", v: "1" }] }), []);
+  // "pulei" é resposta: não vira "comi" nem conta como falta
+  const pulou = { kind: "skip", day: "2026-11-11", k: "0700-cafe", v: "1" };
+  assert.deepEqual(ids({ hm: "15:30", linhas: [pulou] }), []);
+  const semCafe = perguntasDoMomento({ ...base, hm: "21:30", linhas: [pulou] })[0].payload;
+  assert.match(semCafe.body, /^Falta 1 refeição sem marcar\. Seguiu/);
+  assert.deepEqual(semCafe.respostas[0].ops.map((o) => `${o.kind}:${o.k}`), ["eaten:1300-almoco", "checkin:dia"]);
+  // as crianças entram na pergunta de quem marca por elas
+  const theo = { pid: "theo", nome: "Theo", refeicoes: base.refeicoes, linhas: [pulou] };
+  const familia = perguntasDoMomento({ ...base, hm: "21:30", linhas: tudo, dependentes: [theo] })[0].payload;
+  assert.match(familia.body, /1 de Theo/);
+  assert.deepEqual(familia.respostas[0].ops.map((o) => `${o.person}:${o.kind}:${o.k}`), ["theo:eaten:1300-almoco", "theo:aceite:1300-almoco", "rafael:checkin:dia"]);
+  assert.deepEqual(ids({ hm: "21:30", linhas: [{ kind: "day", day: "2026-11-11", k: "", v: "{}" }], dependentes: [{ ...theo, linhas: tudo }] }), []);
   assert.deepEqual(ids({ hm: "10:00", linhas: [{ kind: "symptom", day: "2026-11-10", k: "x", v: JSON.stringify({ texto: "gases", nivel: "leve" }) }] }), ["estomago"]);
   assert.deepEqual(ids({ hm: "10:00", linhas: [{ kind: "symptom", day: "2026-11-10", k: "x", v: JSON.stringify({ texto: "nada", nivel: "nenhum" }) }] }), []);
   const teste = { alimento: "Alho fresco", n: 1, k: "Alho fresco-1", data: "2026-11-10" };
@@ -601,6 +613,38 @@ test("refeição já marcada como 'comi' não é avisada (nem depois de adiar)",
   await cron(adiado.at + 30000);
   push.restore();
   assert.equal(push.sent.length, 0);
+});
+
+test("refeição pulada também não é avisada; contexto do Claude usa o plano que valia em cada dia", async () => {
+  const { call, cron, env } = setup();
+  await call("POST", "/api/login", { password: "senha-forte-teste" });
+  const rafael = fakePhone("rafael"), hoje = localDate(Date.now(), TZ), antes = addDays(hoje, -3);
+  await call("PUT", "/api/devices/aparelho-rafael", { name: "S25", persons: ["rafael"], lead: 0, sub: rafael.sub, proativo: false });
+  await call("PUT", "/api/agua-cfg/rafael", { ligado: false });
+  await call("POST", "/api/plan", { plano: planoPara(antes), deviceId: "aparelho-rafael" });
+  await call("POST", "/api/plan", { plano: planoPara(hoje), deviceId: "aparelho-rafael" });
+  await call("POST", "/api/log", { ops: [{ kind: "skip", day: hoje, person: "rafael", k: "1300-almoco", v: "1" }, { kind: "eaten", day: antes, person: "rafael", k: "1300-almoco", v: "1" },
+    { kind: "cfg", day: "2000-01-01", person: "rafael", k: "intestino", v: "0" }] });
+  const push = interceptPush();
+  await cron(localToEpoch(hoje, "13:00", TZ));
+  push.restore();
+  assert.equal(push.sent.length, 0);
+  assert.equal((await call("GET", "/api/log?since=0")).body.rows.filter((r) => r.kind === "cfg").length, 1, "o ajuste do intestino sincroniza");
+  const { body } = await call("GET", "/api/mcp");
+  const r = await worker.fetch(new Request(body.url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "contexto_da_familia", arguments: { dias: 10 } } }) }), env, { waitUntil() {} });
+  const c = JSON.parse((await r.json()).result.content[0].text);
+  assert.equal(c.adesao.rafael.refeicoesPlanejadas, 2, "o dia do plano anterior conta");
+  assert.equal(c.adesao.rafael.marcadasComoFeitas, 1);
+});
+
+test("comida sem caloria conhecida é listada, não vira zero", async () => {
+  const { semValor } = await import("../public/js/comida.js");
+  const { readFileSync } = await import("node:fs");
+  const itens = JSON.parse(readFileSync(new URL("../public/v3/data/alimentos.json", import.meta.url))).itens.map(([nome, porcao, kcal, proteina, carbo, gordura, grupo]) => ({ nome, porcao, kcal, proteina, carbo, gordura, grupo }));
+  assert.deepEqual(semValor("½× Popcorn Xyz Qwerty + Pizza calabresa", itens), ["Popcorn Xyz Qwerty"]);
+  assert.deepEqual(semValor("Prato, normal", itens), [], "o Estimar já tem valor");
+  assert.deepEqual(itens.filter((x) => semValor(`2× ${x.nome}`, itens).length), [], "nada da própria tabela aparece como sem valor");
 });
 
 test("busca no plano e meta de água", async () => {
@@ -890,7 +934,7 @@ test("tratamento: rotas validadas, 'Tomei' no lembrete da refeição e o Claude 
 });
 
 test("diário: fechamento do dia validado, média de sintomas por semana, piora por 3 semanas e o pedido ao Claude", async () => {
-  const { lerDia, notaSintomasDia, mediasPorSemana, piorouTresSemanas, segundaDe, pedidoDeAnalise, linkClaude, periodosDeAnalise } = await import("../public/js/diario.js");
+  const { lerDia, sintomaDoFechamento, notaSintomasDia, mediasPorSemana, piorouTresSemanas, segundaDe, pedidoDeAnalise, linkClaude, periodosDeAnalise } = await import("../public/js/diario.js");
   const ps = Object.fromEntries(periodosDeAnalise("2026-12-07").map((x) => [x.id, [x.de, x.ate]]));
   assert.deepEqual(ps, { semana: ["2026-12-07", "2026-12-13"], "semana-passada": ["2026-11-30", "2026-12-06"], mes: ["2026-12-01", "2026-12-31"], "mes-passado": ["2026-11-01", "2026-11-30"] });
   assert.deepEqual(periodosDeAnalise("2026-03-15").slice(2).map((x) => [x.de, x.ate, x.oque]),
@@ -898,7 +942,12 @@ test("diário: fechamento do dia validado, média de sintomas por semana, piora 
   assert.equal(periodosDeAnalise("2027-01-04")[3].de, "2026-12-01", "mês passado atravessa o ano");
   assert.match(pedidoDeAnalise({ nome: "Marina", ...periodosDeAnalise("2026-12-07")[3] }), /^Analise o mês de novembro de Marina .*no próximo mês/);
   assert.deepEqual(lerDia(JSON.stringify({ humor: 9, fome: "bem", texto: "x".repeat(500), sintomas: { gases: 2, inchaco: 7, zzz: 1 }, bristol: 4, energia: 6 })),
-    { humor: null, fome: "bem", texto: "x".repeat(280), sintomas: { gases: 2, inchaco: 3 }, bristol: 4, energia: null }, "valores fora da faixa saem ou são cortados");
+    { humor: null, fome: "bem", texto: "x".repeat(280), sintomas: { gases: 2, inchaco: 3 }, bristol: 4, energia: null, perguntou: true }, "valores fora da faixa saem ou são cortados");
+  assert.equal(lerDia({ humor: "bem" }).perguntou, false, "sem Bristol nem sintoma: ninguém perguntou");
+  assert.equal(lerDia({ humor: "bem", perguntou: true }).perguntou, true);
+  assert.deepEqual(mediasPorSemana([{ data: "2026-11-03", fechamento: lerDia({ humor: "bem" }) }]), [], "dia em que não se perguntou não vira nota zero");
+  assert.deepEqual(sintomaDoFechamento("2026-11-03", JSON.stringify({ sintomas: { gases: 1, dor: 3 } })), { day: "2026-11-03", nivel: "forte" });
+  assert.equal(sintomaDoFechamento("2026-11-03", JSON.stringify({ sintomas: {} })), null);
   assert.equal(notaSintomasDia({ sintomas: { gases: 2, inchaco: 1 } }), 3);
   assert.equal(segundaDe("2026-11-19"), "2026-11-16", "quinta → segunda da mesma semana");
   assert.equal(segundaDe("2026-11-22"), "2026-11-16", "domingo fecha a semana");

@@ -55,6 +55,7 @@ export const log = {
     this._apply({ kind, day, person, k, v: v == null ? null : String(v), deleted: 0, updated: Date.now(), local: true });
   },
   del(kind, day, person = "", k = "") {
+    if (!this.get(kind, day, person, k)) return; // nada para apagar: não gasta uma gravação
     this._apply({ kind, day, person, k, v: null, deleted: 1, updated: Date.now(), local: true });
   },
   /** Soma (água): o servidor soma em vez de sobrescrever, e um "+250" tocado na notificação não se perde.

@@ -1,10 +1,11 @@
 // O que era da aba Saúde, agora dentro do Diário: peso (o oficial vem do Pulse), testes de reintrodução (deste plano e
 // de meses anteriores), comida × sintoma, sintomas anotados (com apagar), suplementos e cuidados, e as notas "para saber".
-import { S, hoje, rerender } from "../../js/state.js";
+import { S, hoje, rerender, diasVividos } from "../../js/state.js";
 import { log } from "../../js/sync.js";
 import { md } from "../../js/ui.js";
 import { comidaXSintoma, historicoTestes, veredito, VEREDITOS, notasDe, ddmm, DIAS_SEMANA, diaSemana } from "../../js/plan.js";
 import { lerSintoma } from "../../js/tratamento.js";
+import { sintomaDoFechamento } from "../../js/diario.js";
 import { esc, icon, abrirFolha, fecharFolha, toast } from "../ui.js";
 
 const TOM = { passou: "var(--agua2)", leve: "var(--carb)", nao: "var(--prot)", andamento: "var(--fg2)", sem: "var(--fg3)" };
@@ -53,7 +54,8 @@ export function secoesSaude(p) {
     <div class="sub">${t.doses.length} dose${t.doses.length > 1 ? "s" : ""} · até ${ddmm(t.ultima)}</div></span>${selo(t.veredito)}</div>`).join("")}</div>` : "";
 
   const sintomas = log.all("symptom", (r) => r.person === p.id).map((r) => { try { return { day: r.day, ...JSON.parse(r.v) }; } catch (e) { return null; } }).filter(Boolean);
-  const padroes = comidaXSintoma(S.plano, p.id, (k, d, id) => log.get(k, d, p.id, id)?.v ?? null, sintomas, h);
+  const doFechamento = log.all("day", (r) => r.person === p.id).map((r) => sintomaDoFechamento(r.day, r.v)).filter(Boolean);
+  const padroes = comidaXSintoma({ dias: diasVividos() }, p.id, (k, d, id) => log.get(k, d, p.id, id)?.v ?? null, [...sintomas, ...doFechamento], h);
   const padroesHtml = padroes.length ? `<div class="sec" style="margin-top:1.25rem"><span>Comida × sintoma</span></div><div class="glass card regras">${padroes.map((x) => `<div>
     <div class="lado-a-lado"><b>${esc(x.alimento)}</b><span class="num muted">${x.comSintoma} de ${x.dias} dias</span></div><i class="barra-c" style="--p:${x.comSintoma / x.dias}"></i>
     <small class="muted">sem ele: ${x.semEleComSintoma} de ${x.semEle} dias com sintoma</small></div>`).join("")}

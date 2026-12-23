@@ -1,6 +1,6 @@
 // Ficha da refeição numa folha: ingredientes (cru/pronto), só parte, comeu outra coisa, opções, porções da família.
 // Grava pelas regras de js/acoes.js.
-import { S, rerender, resumoDia, comeu, pulou, parcial, escolhida, cor, futuro, AVISO_FUTURO } from "../../js/state.js";
+import { S, rerender, resumoDia, diaAberto, semCaloria, comeu, pulou, parcial, escolhida, cor, futuro, AVISO_FUTURO } from "../../js/state.js";
 import { log } from "../../js/sync.js";
 import { fmtQtd, cozido, consumido } from "../../js/plan.js";
 import { salvarParte, trocarOpcao, definirAceite, foto, restaurar } from "../../js/acoes.js";
@@ -16,19 +16,22 @@ export const aceiteBotoes = (id) => `<div class="aceite" role="group" aria-label
   `<button class="carinha" data-act="aceite" data-m="${esc(id)}" data-v="${k}" aria-pressed="${aceiteDe(id) === k}">${urso(k, 30)}<span>${l}</span></button>`).join("")}</div>`;
 export const aceiteDe = (id) => (comeu(S.data, S.pessoa, id) ? log.get("aceite", S.data, S.pessoa, id)?.v || "bem" : "");
 
+/** "~480 kcal" — ou "~90 kcal ou mais" quando falta a caloria de alguma comida. */
+const kcalDe = (m, p) => `~${fmt(consumido(m, p.fora || [], p.outraKcal, p.outraProt).kcal)} kcal${semCaloria(p).length ? " ou mais" : ""}`;
+
 /** O que o cartão mostra embaixo do nome: só parte / outra coisa / troca de opção (HTML escapado). */
 export function extraDoCartao(m) {
   const p = comeu(S.data, S.pessoa, m.id) && parcial(S.data, S.pessoa, m.id);
   const out = [];
   if (pulou(S.data, S.pessoa, m.id)) out.push("pulou");
-  if (p && (p.fora?.length || p.outra)) out.push(`${p.tambem ? "comeu também" : p.outra ? "outra coisa" : "comeu parte"}${crianca() ? "" : ` · ~${fmt(consumido(m, p.fora || [], p.outraKcal, p.outraProt).kcal)} kcal`}`);
+  if (p && (p.fora?.length || p.outra)) out.push(`${p.tambem ? "comeu também" : p.outra ? "outra coisa" : "comeu parte"}${crianca() ? "" : ` · ${kcalDe(m, p)}`}`);
   if (m.alternativas?.length) out.push(m.escolha ? `trocada · opção ${m.numero || m.escolha + 1}` : `${m.alternativas.length + 1} opções`);
   return out.map(esc).join(" · ");
 }
 
 function opcoes(m) {
   if (!m.alternativas?.length) return "";
-  const base = S.plano.dias.find((d) => d.data === S.data)?.refeicoes[S.pessoa]?.find((x) => x.id === m.id);
+  const base = diaAberto(S.data)?.refeicoes[S.pessoa]?.find((x) => x.id === m.id);
   const todas = [base, ...m.alternativas].map((o, i) => ({ o, i })).filter((x) => x.o).sort((a, b) => (a.o.numero || 0) - (b.o.numero || 0));
   return `<div class="sec" id="opcoes"><span>Opções</span><span>toque para trocar</span></div>
     <div class="rows">${todas.map(({ o, i }) => `<button class="row ${m.escolha === i ? "on" : ""}" data-act="trocar" data-m="${esc(m.id)}" data-i="${i}" aria-pressed="${m.escolha === i}">
@@ -39,7 +42,7 @@ function opcoes(m) {
 function porcoes(m) {
   if (!m.familia) return "";
   const outros = S.plano.pessoas.filter((p) => p.id !== S.pessoa).map((p) => {
-    const ms = S.plano.dias.find((d) => d.data === S.data)?.refeicoes[p.id] || [];
+    const ms = diaAberto(S.data)?.refeicoes[p.id] || [];
     const par = ms.find((x) => x.tipo === m.tipo && x.familia) || ms.find((x) => x.tipo === m.tipo);
     return par ? { p, m: escolhida(S.data, p.id, par) } : null;
   }).filter(Boolean);
@@ -55,7 +58,7 @@ function html(m) {
   const fora = new Set(p?.fora || []);
   const rotulo = m.alternativas?.length ? `Opção ${m.numero || m.escolha + 1} de ${m.alternativas.length + 1}` : "";
   const macros = kid ? [] : [["kcal", m.kcal, " kcal"], ["prot", m.proteina, " g prot"], ["carbo", m.carbo, " g carbo"], ["gord", m.gordura, " g gord"]].filter((x) => x[1] != null);
-  const parte = !kid && p && (p.fora?.length || p.outra) ? `<div class="glass card aviso"><span class="grow">${p.outra ? `${p.tambem ? (p.fora?.length ? `Sem ${esc(p.fora.join(", ").toLowerCase())}, e comeu também` : "Comeu também") : "Comeu outra coisa"}: <b>${esc(p.outra)}</b>` : `Comeu parte: sem ${esc(p.fora.join(", ").toLowerCase())}`} · ~${fmt(consumido(m, p.fora || [], p.outraKcal, p.outraProt).kcal)} kcal</span>
+  const parte = !kid && p && (p.fora?.length || p.outra) ? `<div class="glass card aviso"><span class="grow">${p.outra ? `${p.tambem ? (p.fora?.length ? `Sem ${esc(p.fora.join(", ").toLowerCase())}, e comeu também` : "Comeu também") : "Comeu outra coisa"}: <b>${esc(p.outra)}</b>` : `Comeu parte: sem ${esc(p.fora.join(", ").toLowerCase())}`} · ${kcalDe(m, p)}${semCaloria(p).length ? `<br><small class="muted">Sem caloria conhecida: ${esc(semCaloria(p).join(", "))}. Para contar, anote de novo por “Estimar”.</small>` : ""}</span>
     <button class="btn txt" data-act="parte-limpar" data-m="${esc(m.id)}">Desfazer</button></div>` : "";
   return `<small class="muted">${esc(m.nome)} · ${esc(m.hora)}</small><h2 class="h2">${esc(m.titulo || m.nome)}</h2>
     <div class="chips">${m.familia ? `<span class="chip">${icon("house", "sm")}família</span>` : ""}${rotulo ? `<button class="chip" data-act="ver-opcoes">${esc(rotulo)}</button>` : ""}${macros.map(([, v, u]) => `<span class="chip num">${fmt(v)}${u}</span>`).join("")}</div>

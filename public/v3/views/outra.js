@@ -1,10 +1,10 @@
 // Comi outra coisa (spec §7.3): buscar numa tabela offline (comuns no Brasil + redes) ou estimar por tipo × tamanho.
 // Grava no lugar da refeição pelo salvarParte de sempre, marcado como estimativa (o Claude vê no contexto e refina).
-import { S, resumoDia, rerender, parcial, futuro, AVISO_FUTURO } from "../../js/state.js";
+import { S, resumoDia, rerender, parcial, semCaloria, futuro, AVISO_FUTURO } from "../../js/state.js";
 import { salvarParte, foto, restaurar } from "../../js/acoes.js";
 import { esc, fmt, icon, abrirFolha, fecharFolha, toast } from "../ui.js";
 import { log } from "../../js/sync.js";
-import { estimarTexto } from "../../js/comida.js";
+import { estimarTexto, semValor } from "../../js/comida.js";
 
 // faixa de kcal e proteína (g) por tipo × tamanho; grava a média
 export const ESTIMATIVAS = {
@@ -36,17 +36,23 @@ export const buscar = (termo, lista = tabela || []) => {
 };
 
 /** Registros com só o nome (sem kcal), inclusive os antigos: estima pelo texto e grava uma vez, para os anéis e o Claude contarem.
- *  Os de antes da 3.0.12 (com kcal, sem carbo e gordura) ganham os dois pelo texto, na proporção das kcal que já tinham. */
+ *  Os de antes da 3.0.12 (com kcal, sem carbo e gordura) ganham os dois pelo texto, na proporção das kcal que já tinham.
+ *  Os de antes da 3.0.15 que somaram só parte das comidas ganham a lista do que ficou sem valor (`faltaKcal`). */
 export async function completarSemKcal() {
   const t = await carregarTabela();
   let n = 0;
-  for (const r of t ? log.all("partial", (x) => String(x.v).includes('"semKcal":true') || (String(x.v).includes('"outraKcal"') && !String(x.v).includes('"outraCarb"'))) : []) {
+  for (const r of t ? log.all("partial", (x) => String(x.v).includes('"outra"') && !String(x.v).includes('"faltaKcal"')) : []) {
     let p; try { p = JSON.parse(r.v); } catch (e) { continue; }
     const est = p.outra && estimarTexto(p.outra, t);
-    if (p.semKcal) {
-      if (!est) continue;
+    if (!p.outra) continue;
+    if (p.semKcal || !p.outraKcal) {
+      if (!est || (!est.kcal && !p.semKcal)) continue;
       const { semKcal, ...resto } = p;
-      log.set("partial", r.day, r.person, r.k, JSON.stringify({ ...resto, outraKcal: est.kcal, outraProt: est.proteina, outraCarb: est.carbo, outraGord: est.gordura, estimativa: true, fonte: "texto" }));
+      log.set("partial", r.day, r.person, r.k, JSON.stringify({ ...resto, outraKcal: est.kcal, outraProt: est.proteina, outraCarb: est.carbo, outraGord: est.gordura, estimativa: true, fonte: "texto", ...faltando(est.faltou) }));
+    } else if (p.outraCarb != null) {
+      const falta = semValor(p.outra, t);
+      if (!falta.length) continue;
+      log.set("partial", r.day, r.person, r.k, JSON.stringify({ ...p, ...faltando(falta) }));
     } else {
       if (!est?.kcal || !p.outraKcal) continue;
       const f = p.outraKcal / est.kcal;
@@ -57,15 +63,18 @@ export async function completarSemKcal() {
   return n;
 }
 
+/** Lista curta (o registro tem limite de tamanho) do que não entrou na conta. */
+const faltando = (nomes) => (nomes?.length ? { faltaKcal: [...new Set(nomes)].slice(0, 6).map((n) => n.slice(0, 60)) } : {});
+
 let E = null; // estado da folha aberta
 
 /** "Comi também": a refeição continua como estava (inteira, em parte ou trocada) e o novo soma por cima. */
 export function somarTambem(antes, novo) {
   if (!antes?.outra) return { ...novo, fora: antes?.fora || [], tambem: true };
-  const { faixa, porcao, semKcal, estimativa, ...resto } = antes; // faixa e porção não valem mais para a soma
+  const { faixa, porcao, semKcal, faltaKcal, estimativa, ...resto } = antes; // faixa e porção não valem mais para a soma
   const soma = (k) => (Number(antes[k]) || 0) + (Number(novo[k]) || 0);
   return { ...resto, outra: `${antes.outra} + ${novo.outra}`.slice(0, 400), outraKcal: soma("outraKcal"), outraProt: soma("outraProt"),
-    outraCarb: soma("outraCarb"), outraGord: soma("outraGord"), ...(semKcal && novo.semKcal ? { semKcal: true } : { estimativa: true }) };
+    outraCarb: soma("outraCarb"), outraGord: soma("outraGord"), ...(semKcal && novo.semKcal ? { semKcal: true } : { estimativa: true, ...faltando([...semCaloria(antes), ...semCaloria(novo)]) }) };
 }
 const fmtQ = (q) => (q === 0.5 ? "½" : Number.isInteger(q) ? String(q) : `${Math.floor(q)}½`);
 
@@ -79,13 +88,13 @@ function escolha() {
   if (!E.itens.length) {
     const t = E.termo.trim(), est = t && tabela && estimarTexto(t, tabela);
     if (!t || buscar(E.termo).length) return null;
-    return est ? { outra: t.slice(0, 120), outraKcal: est.kcal, outraProt: est.proteina, outraCarb: est.carbo, outraGord: est.gordura, fonte: "texto" } : { outra: t.slice(0, 120), semKcal: true };
+    return est ? { outra: t.slice(0, 120), outraKcal: est.kcal, outraProt: est.proteina, outraCarb: est.carbo, outraGord: est.gordura, fonte: "texto", ...faltando(est.faltou) } : { outra: t.slice(0, 120), semKcal: true };
   }
   const outra = E.itens.map((x) => `${x.qtd === 1 ? "" : `${fmtQ(x.qtd)}× `}${x.nome}`).join(" + ").slice(0, 300);
   const comKcal = E.itens.filter((x) => x.kcal != null);
   if (!comKcal.length) return { outra, semKcal: true };
   const soma = (k) => Math.round(comKcal.reduce((s, x) => s + (x[k] || 0) * x.qtd, 0));
-  return { outra, outraKcal: soma("kcal"), outraProt: soma("proteina"), outraCarb: soma("carbo"), outraGord: soma("gordura"), fonte: "tabela",
+  return { outra, outraKcal: soma("kcal"), outraProt: soma("proteina"), outraCarb: soma("carbo"), outraGord: soma("gordura"), fonte: "tabela", ...faltando(E.itens.flatMap((x) => (x.kcal == null ? [x.nome] : x.faltou || []))),
     ...(E.itens.length === 1 ? { porcao: E.itens[0].porcao } : {}) };
 }
 
@@ -110,7 +119,7 @@ function lista() {
 
 function resumoDe(e) {
   if (!e) return E.modo === "buscar" && E.termo.trim() && buscar(E.termo).length ? "Toque no item da lista (ou use Estimar)" : "Escolha o que comeu";
-  const semConta = E.modo === "buscar" && !e.semKcal && E.itens.some((x) => x.kcal == null) ? ` <span class="muted">(sem contar o que está sem kcal)</span>` : "";
+  const semConta = e.faltaKcal ? ` <span class="muted">(ou mais: falta a caloria de ${esc(e.faltaKcal.join(", "))}; use Estimar)</span>` : "";
   return e.semKcal ? `${esc(e.outra)} · sem kcal (use Estimar para contar no anel)` : `${esc(e.outra)} · ~${fmt(e.outraKcal)} kcal · ${fmt(e.outraProt)} g prot${e.outraCarb != null ? ` · ${fmt(e.outraCarb)} g carbo · ${fmt(e.outraGord)} g gord.` : ""}${e.faixa ? ` <span class="muted">(${e.faixa[0]}–${e.faixa[1]})</span>` : ""}${semConta}`;
 }
 
@@ -180,7 +189,7 @@ export const acts = {
   },
   "outra-livre": () => {
     const est = tabela && estimarTexto(E.termo, tabela);
-    E.itens.push({ nome: E.termo.trim().slice(0, 90), porcao: est ? "estimado pelo texto" : "", kcal: est?.kcal ?? null, proteina: est?.proteina ?? null, carbo: est?.carbo ?? null, gordura: est?.gordura ?? null, qtd: 1 });
+    E.itens.push({ nome: E.termo.trim().slice(0, 90), porcao: est ? "estimado pelo texto" : "", kcal: est?.kcal ?? null, proteina: est?.proteina ?? null, carbo: est?.carbo ?? null, gordura: est?.gordura ?? null, faltou: est?.faltou, qtd: 1 });
     E.termo = ""; repintar();
   },
   "outra-mais": (b) => { const x = E.itens[+b.dataset.i]; x.qtd = Math.min(20, x.qtd + 0.5); repintar(); },
