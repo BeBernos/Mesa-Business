@@ -3,6 +3,13 @@
 
 export const NOVIDADES = [
   {
+    versao: "3.0.22", data: "2026-12-23", titulo: "A Mesa abre de uma vez só",
+    itens: [
+      "**Ao abrir:** a Mesa carregava duas vezes e a tela piscava enquanto os dados chegavam. Agora carrega uma vez, e a tela só muda quando tem algo novo para mostrar.",
+      "**Versão nova:** ela entra sem recarregar a tela enquanto você está usando.",
+    ],
+  },
+  {
     versao: "3.0.21", data: "2026-12-23", titulo: "A tendência do peso, e avisos que não somem calados",
     itens: [
       "**Peso (no Diário):** agora aparecem a média dos últimos 7 dias e a tendência por semana. O peso muda até 1 kg de um dia para o outro por causa de água e sal: olhe a tendência. O Claude também usa ela.",
