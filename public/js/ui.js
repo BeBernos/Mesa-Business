@@ -5,11 +5,14 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&a
 export const icon = (n, cls = "") => `<svg class="i ${cls}" aria-hidden="true"><use href="/img/icons.svg#i-${n}"/></svg>`;
 export const buzz = (ms = 8) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 
+/** Só o **negrito**, numa linha (passos do preparo, nota da refeição). */
+export const negrito = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+
 /** **negrito**, parágrafos e quebras de linha — o suficiente para as notas do plano. */
 export function md(text) {
   return String(text || "")
     .split(/\n{2,}/)
-    .map((p) => `<p>${esc(p).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>")}</p>`)
+    .map((p) => `<p>${negrito(p).replace(/\n/g, "<br>")}</p>`)
     .join("");
 }
 

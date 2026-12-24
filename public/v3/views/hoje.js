@@ -2,7 +2,7 @@
 // tocar no círculo marca, segurar abre as ações), preparo e regras. Grava pelas regras de js/acoes.js.
 import { S, hoje, agoraMin, minDe, resumoDia, diaAberto, planoDe, comeu, marcada, pesoRecente, rerender, futuro, AVISO_FUTURO } from "../../js/state.js";
 import { log, LS } from "../../js/sync.js";
-import { md } from "../../js/ui.js";
+import { md, negrito } from "../../js/ui.js";
 import { foto, restaurar, alternarComi, alternarPulei, somarAgua } from "../../js/acoes.js";
 import { DONA, DIAS_PARA_SOLTAR, cobertas, sequencia, corte } from "../../js/trava.js";
 import { extraDoCartao, aceiteBotoes } from "./ficha.js";
@@ -14,6 +14,7 @@ import { api } from "../../js/sync.js";
 import { diaDe, DIAS_SEMANA, DIAS_LONGOS, MESES, diaSemana, somaDias, difDias, fmtQtd, metaAgua, horaPeloPulse, testesDoDia, destaqueDe } from "../../js/plan.js";
 import { esc, icon, aneis, garrafa, macros, dias, refeicao, cartaoDaVez, linhaDoTempo, toast, topo, abrirFolha, fecharFolha, nota } from "../ui.js";
 import { abrirFicha } from "./ficha.js";
+import { cartaoCozinhar } from "./cozinha.js";
 import { abrirOutra } from "./outra.js";
 import { cartaoToque, actsToque } from "./toque.js";
 
@@ -99,7 +100,7 @@ function avisosDoDia(r, p, futuro) {
   if (destaque) out.push(aviso(esc(destaque)));
   for (const a of r.dia.avisos.filter((a) => !a.pessoa || a.pessoa === S.pessoa)) out.push(aviso(`${a.titulo ? `<b>${esc(a.titulo)}</b>` : ""}${md(a.texto)}`, a.tom === "alerta" ? "alerta" : ""));
   if (!r.dia.avisos.length) for (const { teste, dose } of testesDoDia(S.plano, S.data, S.pessoa)) {
-    out.push(aviso(`<b>Teste · ${esc(teste.alimento || teste.grupo)} · dose ${dose.n}/${teste.doses.length}</b><br>${esc(dose.texto || dose.quantidade)}`, "alerta"));
+    out.push(aviso(`<b>Teste · ${esc(teste.alimento || teste.grupo)} · dose ${dose.n}/${teste.doses.length}</b><br>${negrito(dose.texto || dose.quantidade)}`, "alerta"));
   }
   // sem resposta vale "treinou" (a meta do dia de treino); respondeu "sim" → o cartão sai; "não" → fica só a orientação do plano
   const resposta = log.get("trained", S.data, S.pessoa)?.v;
@@ -171,7 +172,7 @@ export function render() {
   const vez = ehHoje ? refs.find((m, i) => !marcada(S.data, S.pessoa, m.id) && minDe(horas[i]) >= agora - 45) : null;
   const feitas = r.refeicoes.filter((m) => comeu(S.data, S.pessoa, m.id)).length;
   const itens = refs.map((m, i) => {
-    const v = { id: m.id, hora: horas[i], nome: m.nome, kcal: m.kcal, desc: m.titulo || m.itens.map((it) => it.nome.toLowerCase()).join(", "), extra: extraDoCartao(m),
+    const v = { id: m.id, hora: horas[i], nome: m.nome, titulo: m.titulo, kcal: m.kcal, desc: m.titulo || m.itens.map((it) => it.nome.toLowerCase()).join(", "), extra: extraDoCartao(m),
       itens: m.itens.map((it) => [it.nome, fmtQtd(it.qtd, it.unid)]) };
     if (crianca) return m === vez ? cartaoDaVez(v, { semKcal: true, go: aceiteBotoes(m.id) })
       : refeicao(v, { feita: comeu(S.data, S.pessoa, m.id), semKcal: true, antes: boneco(m.tipo), depois: aceiteBotoes(m.id) });
@@ -201,10 +202,40 @@ export function render() {
 
   // no computador: duas colunas (painel e avisos | linha do tempo); no celular, uma embaixo da outra
   return `${crianca ? ceu() : ""}<div class="page hoje-pc"><div class="col-a">${topo(titulo, sub, crianca ? urso("oi", 52) : "")}${dias(semana(), S.data)}${painel}
-    <div class="avisos">${tv && ehHoje ? cartaoToque(CTX) : ""}${avisosDoDia(r, p, futuro)}</div></div>
+    <div class="avisos">${ehHoje ? cartaoCozinhar() : ""}${tv && ehHoje ? cartaoToque(CTX) : ""}${avisosDoDia(r, p, futuro)}</div></div>
     <div class="col-b"><div class="sec"><span>Refeições</span><span>${futuro ? `${r.refeicoes.length} no plano` : `${feitas} de ${r.refeicoes.length}`}</span></div>
     ${linha.length ? linhaDoTempo(linha.map((x) => x.html)) : tv?.hora != null ? "" : `<p class="muted">Nada planejado para ${esc(p.nome)} neste dia.</p>`}${cartaoTrava(tv, r.refeicoes.length - refs.length)}${preparo}${regras}</div></div>
-    ${!ehHoje ? "" : `<button class="fab" data-act="mais" aria-label="Anotar sintoma, água ou efeito">${icon("plus")}</button>`}`;
+    ${!ehHoje ? "" : `<button class="fab" data-act="mais" aria-label="Anotar sintoma, água ou efeito">${icon("plus")}</button>${botaoRapido(tv, refs, horas)}`}`;
+}
+
+// ---------- "Comi" sempre à vista: uma barra no pé da tela enquanto o botão da refeição está fora dela ----------
+/** A refeição que se marca agora: a última sem marcar das últimas 4 h (ou que começa em até 30 min). Com a trava, a que ela espera. */
+function botaoRapido(tv, refs, horas) {
+  const agora = agoraMin(), perto = (h) => minDe(h) <= agora + 30;
+  let m, pid = S.pessoa, hora;
+  if (tv?.falta) {
+    if (tv.dia !== hoje() || !perto(tv.falta[0].hora)) return ""; // ontem se fecha no cartão "o dia num toque"
+    [m] = tv.falta; pid = m.pessoa; hora = m.hora;
+  } else {
+    const i = refs.findLastIndex((x, k) => !marcada(S.data, S.pessoa, x.id) && perto(horas[k]) && minDe(horas[k]) >= agora - 240);
+    if (i < 0) return "";
+    m = refs[i]; hora = horas[i];
+  }
+  const p = S.plano.pessoas.find((x) => x.id === pid);
+  return `<div class="rapido" hidden data-m="${esc(m.id)}" data-p="${esc(pid)}"><span class="grow"><small>${pid === S.pessoa ? "" : `${esc(p.nome)} · `}${esc(m.nome)} · ${esc(hora)}</small><span>${esc(m.titulo || m.itens.map((it) => it.nome).join(", "))}</span></span>
+    <button class="btn cta" data-act="rapido" data-d="${S.data}" data-p="${esc(pid)}" data-m="${esc(m.id)}">${p.crianca ? "Comeu bem" : "Comi"}</button></div>`;
+}
+let olho = null;
+/** Depois de cada desenho: mostra a barra só enquanto o botão da própria refeição não aparece na tela. */
+export function vigiarRapido() {
+  olho?.disconnect();
+  const barra = document.querySelector(".rapido");
+  if (!barra) return;
+  const { m, p } = barra.dataset;
+  const alvo = [...document.querySelectorAll(".page [data-act=comi], .page [data-act=aceite], .page [data-act=trava-comi]")].find((b) => b.dataset.m === m && (b.dataset.p || S.pessoa) === p);
+  if (!alvo) { barra.hidden = false; return; }
+  olho = new IntersectionObserver(([e]) => { barra.hidden = e.isIntersecting; }, { rootMargin: "0px 0px -80px 0px", threshold: 0.9 }); // 80 px: o menu de baixo
+  olho.observe(alvo);
 }
 
 // ---------- "comi" com desfazer (regras em js/acoes.js) ----------
@@ -214,6 +245,13 @@ export function marcarComi(id) {
   const antes = foto(data, pessoa, id);
   const on = alternarComi(data, pessoa, id, !!S.plano.pessoas.find((x) => x.id === pessoa)?.crianca);
   toast(on ? "Boa! Marcado" : "Desmarcado", () => restaurar(data, pessoa, id, antes));
+}
+
+/** "Comi" de um botão que diz o dia e a pessoa (a trava e a barra do pé da tela). */
+function comiDe(b) {
+  const { d, p, m } = b.dataset, antes = foto(d, p, m);
+  alternarComi(d, p, m, !!S.plano.pessoas.find((x) => x.id === p)?.crianca);
+  toast("Boa! Marcado", () => restaurar(d, p, m, antes));
 }
 
 function marcarPulei(data, pessoa, id) {
@@ -283,11 +321,8 @@ export const acts = {
   "trat-reintro": () => decidir("reintroducao"),
   comi: (b) => marcarComi(b.dataset.m),
   pulei: (b) => { fecharFolha(); marcarPulei(S.data, S.pessoa, b.dataset.m); },
-  "trava-comi": (b) => {
-    const { d, p, m } = b.dataset, antes = foto(d, p, m);
-    alternarComi(d, p, m, !!S.plano.pessoas.find((x) => x.id === p)?.crianca);
-    toast("Boa! Marcado", () => restaurar(d, p, m, antes));
-  },
+  "trava-comi": comiDe,
+  rapido: comiDe,
   "trava-pulei": (b) => marcarPulei(b.dataset.d, b.dataset.p, b.dataset.m),
   dia: (b) => irPara(b.dataset.d),
   // "Comemos fora": começa na refeição mais perto de agora

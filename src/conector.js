@@ -1,5 +1,5 @@
 import { lerDia, sintomaDoFechamento } from "../public/js/diario.js";
-import { VEREDITOS, comidaXSintoma, custoDaLista, historicoTestes, lerAgendaPulse, listaDeCompras, metaDoDia, normalizarPlano, planoDoDia, semanas, totais } from "../public/js/plan.js";
+import { VEREDITOS, comidaXSintoma, custoDaLista, historicoTestes, lerAgendaPulse, listaDeCompras, metaDoDia, normalizarPlano, planoDoDia, semanas, tendenciaPeso, totais } from "../public/js/plan.js";
 import { cfgTratamento } from "../public/js/tratamento.js";
 import { STATUS_IDEIA, cleanStr, db, gravarChave, idAnalise, lerAnalises, lerChave, lerIdeias, lerItens, lerMeta, lerPlanoBruto, tzOf } from "./banco.js";
 import { REGRAS, exemploDoFormato } from "./mcp.js";
@@ -207,10 +207,19 @@ export function ferramentasMcp(env, ctx) {
 Exemplo válido:
 ${JSON.stringify(exemploDoFormato())}` },
     { name: "iniciar_rascunho", title: "Iniciar rascunho",
-      description: "Começa um plano novo com o cabeçalho (formato, titulo, subtitulo, inicio, fim, pessoas, tiposDeDia, conversoes, modelos, lotes, compras, testes, regras, notas). Os dias vêm depois, em adicionar_dias. Substitui um rascunho anterior.",
-      inputSchema: { type: "object", properties: { cabecalho: { type: "object" } }, required: ["cabecalho"] },
+      description: "Começa um plano novo com o cabeçalho (formato, titulo, subtitulo, inicio, fim, pessoas, tiposDeDia, conversoes, modelos, lotes, compras, testes, regras, notas). Os dias vêm depois, em adicionar_dias. Substitui um rascunho anterior. Para corrigir o plano em vigor, do_plano_atual=true: o rascunho começa igual a ele, o cabecalho só leva os campos que mudam, e adicionar_dias só os dias que mudam (cada dia inteiro).",
+      inputSchema: { type: "object", properties: { cabecalho: { type: "object" }, do_plano_atual: { type: "boolean", description: "Começar com uma cópia do plano em vigor, para corrigir só uma parte." } } },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       run: async (a) => {
+        // também dentro do cabecalho: conversas abertas antes de o parâmetro existir só mandam o que conheciam
+        const { do_plano_atual: copiar = a.do_plano_atual, ...cabecalho } = a.cabecalho || {};
+        if (copiar === true) {
+          const { bruto } = await planoVigente(env, localDate(Date.now(), tzOf(env)));
+          if (!bruto) throw new Error("Nenhum plano publicado ainda.");
+          const r = { ...JSON.parse(bruto), ...cabecalho };
+          await gravarChave(env, "rascunho", JSON.stringify(r));
+          return { ok: true, diasNoRascunho: r.dias.length, proximo: "adicionar_dias só com os dias que mudam (cada dia inteiro)" };
+        }
         if (!a.cabecalho || typeof a.cabecalho !== "object") throw new Error("Envie { cabecalho: { ... } }");
         await gravarChave(env, "rascunho", JSON.stringify({ ...a.cabecalho, formato: "plano-familia/2", dias: Array.isArray(a.cabecalho.dias) ? a.cabecalho.dias : [] }));
         return { ok: true, proximo: "adicionar_dias em blocos de até 7 dias" };

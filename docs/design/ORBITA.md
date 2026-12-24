@@ -89,7 +89,7 @@ Duas famílias, as duas embutidas no app (`/fonts`):
 | **Avatares** (`avatares()`, `.who`) | Topo | Bolinhas sobrepostas com a inicial; a pessoa aberta fica acesa. |
 | **Linha do tempo** (`.tl`) | Hoje | Refeições (`.meal`), doses e sintomas no horário, ligados por um fio fino. |
 | **Refeição** (`refeicao()`, `.meal`) | Hoje | Horário · kcal, nome, o que tem; o círculo à direita marca "comi". Tocar no corpo abre a ficha; segurar abre as ações. |
-| **Agora** (`cartaoDaVez()`, `.now`) | Hoje | A refeição da vez em destaque: etiqueta "AGORA" em gradiente, itens com porção, **Comi** e "Só parte". O cartão inteiro abre a ficha. |
+| **Agora** (`cartaoDaVez()`, `.now`) | Hoje | A refeição da vez em destaque: etiqueta "AGORA" em gradiente, nome do prato, itens com porção, **Comi** e "Só parte". O cartão inteiro abre a ficha. |
 | **Botões** (`.btn`) | Tudo | Pílula neutra; `.cta` com o gradiente; `.txt` só texto; `.block` largura toda. |
 | **Chips** (`.chip`) | Filtros, tipos | Pílula pequena; `.on` acesa; usados como abas leves (semanas, meses, pessoas). |
 | **Linhas** (`.rows` / `.row`) | Ajustes, listas | Grupo com cantos de `1rem`, linhas separadas por `--line`, ícone à esquerda e seta à direita. |
@@ -101,7 +101,9 @@ Duas famílias, as duas embutidas no app (`/fonts`):
 | **Comemos fora** (`.junto`) | Hoje → "+" | A folha de "Comi outra coisa" com a refeição em chips no topo e, embaixo, uma linha por pessoa: metade, igual ou 1½; para o Theo, como ele comeu. |
 | **Peso** (`.peso-linha`) | Diário | A média de 7 dias em linha cheia, as pesagens em linha fraca, e a tendência por semana em texto. Sem cor de "bom" ou "ruim". |
 | **Botão flutuante** (`.fab`) | Hoje | O "+" para anotar sintoma, água, efeito ou uma refeição fora. |
-| **Modo cozinha** (`.cozinha`) | Preparo | Letra grande, um passo por vez, cronômetros, tela sempre acesa. |
+| **Comi no pé da tela** (`botaoRapido()`, `.rapido`) | Hoje | Pílula opaca à esquerda do "+", com a refeição, o prato e **Comi** ("Comeu bem" para a criança). Só perto da hora e só enquanto o botão da própria refeição está fora da vista. |
+| **Cozinhar agora** (`cartaoCozinhar()`, `.cozinhar`) | Hoje, logo abaixo dos macros | O próximo almoço ou jantar da família. Abre o modo cozinha com o total cru à direita e, embaixo do ingrediente, a porção de cada um na sua cor. A trava não o esconde. |
+| **Modo cozinha** (`.cozinha`) | Preparo, Cozinhar agora | Letra grande, um passo por vez, cronômetros, tela sempre acesa. |
 | **Entrada** (`.entrada`) | Abrir / destravar | O prato se desenha, os três pontos entram, e o botão da digital pulsa — a digital só é pedida no toque. |
 
 ## 7. Movimento

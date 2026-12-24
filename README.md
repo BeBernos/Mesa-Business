@@ -49,9 +49,12 @@ a streak. If the plan arrives without carbs or fat, Mesa estimates them from the
 of AI-written values: about 5 g off per meal).
 
 **The meal sheet** — portions in raw and cooked weight, meal options to swap, "ate only part" (tick off what was left) and
-"something else" (or something extra): search an offline table of about 420 Brazilian foods, brands and chains, add several
+"something else" (or something extra): search an offline table of about 430 Brazilian foods, brands and chains, add several
 items with quantities, or estimate from the text or by type and size. Everything is marked as an estimate so the AI can
 refine it, and a total with an unknown item reads "or more" instead of pretending to be exact.
+
+**Cook now** — the next lunch or dinner for the whole household on one large-type screen: the raw total of each ingredient,
+each person's portion in their own color (cooked weight for rice and beans), what the child must not get, and the steps.
 
 **Ate out together** — log a restaurant meal once for everyone who was there: half, the same or 1½ of your portion for each
 adult, and just "ate well / a little / refused" for the child.

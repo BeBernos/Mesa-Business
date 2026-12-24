@@ -8,7 +8,7 @@ const META = { kcal: 2200, proteina: 160, carbo: 230, gordura: 70, agua: 3000 };
 const MEALS = [
   { id: "cafe", hora: "07:30", nome: "Café da manhã", desc: "Ovos mexidos, pão integral, kiwi", itens: [["Ovos", "3 un"], ["Pão integral", "2 fatias"], ["Kiwi", "1 un"]], kcal: 520, proteina: 38, carbo: 48, gordura: 18 },
   { id: "lanche", hora: "10:30", nome: "Lanche", desc: "Iogurte natural, whey, aveia", itens: [["Iogurte natural", "170 g"], ["Whey", "30 g"], ["Aveia", "20 g"]], kcal: 260, proteina: 30, carbo: 22, gordura: 5 },
-  { id: "almoco", hora: "13:00", nome: "Almoço", desc: "Arroz, frango, abobrinha", itens: [["Arroz (pronto)", "150 g"], ["Peito de frango (cru)", "160 g"], ["Abobrinha", "100 g"]], kcal: 680, proteina: 52, carbo: 70, gordura: 17 },
+  { id: "almoco", hora: "13:00", nome: "Almoço", titulo: "Frango grelhado com arroz", desc: "Arroz, frango, abobrinha", itens: [["Arroz (pronto)", "150 g"], ["Peito de frango (cru)", "160 g"], ["Abobrinha", "100 g"]], kcal: 680, proteina: 52, carbo: 70, gordura: 17 },
   { id: "pre", hora: "17:30", nome: "Pré-treino", desc: "Banana, pasta de amendoim", itens: [["Banana", "1 un"], ["Pasta de amendoim", "15 g"]], kcal: 280, proteina: 9, carbo: 34, gordura: 11 },
   { id: "jantar", hora: "20:30", nome: "Jantar", desc: "Patinho, batata, salada", itens: [["Patinho (cru)", "150 g"], ["Batata", "200 g"], ["Salada", "à vontade"]], kcal: 460, proteina: 31, carbo: 56, gordura: 19 },
 ];
@@ -35,6 +35,10 @@ export function render() {
     <h2>Linha do tempo · cartão da vez</h2>
     <div class="sec"><span>Refeições</span><span>${C.comeu.size} de ${MEALS.length}</span></div>
     ${linhaDoTempo(tl).replace(/data-act="comi"/g, 'data-act="cat-comi"')}
+    <h2>Comi no pé da tela</h2>
+    <div class="rapido" style="position:static"><span class="grow"><small>Almoço · 13:00</small><span>Frango grelhado com arroz</span></span><button class="btn cta" data-act="cat-toast">Comi</button></div>
+    <h2>Modo cozinha · porção de cada um</h2>
+    <div class="cozinha" style="position:static;padding:0"><button class="kit" data-act="cat-toast"><span>Peito de frango<small class="porcao">${PESSOAS.map((p, i) => `<span style="color:${p.cor}">${esc(p.nome)} <b class="num">${[120, 90, 50][i]}g</b></span>`).join("")}</small></span><b class="num">260g</b></button></div>
     <h2>Tela da criança</h2>
     <div class="crianca amostra">
       <div class="lado-a-lado">${["oi", "bem", "pouco", "recusou"].map((h) => urso(h, 56)).join("")}</div>

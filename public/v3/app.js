@@ -84,6 +84,7 @@ function render() {
   app.innerHTML = ultimoHtml = html;
   desenhado = app.firstElementChild;
   animar();
+  hojeV.vigiarRapido();
 }
 setRender(render);
 

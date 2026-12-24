@@ -11,6 +11,7 @@ Para montar o plano novo:
 2. Chame formato_do_plano para ver as regras e um exemplo válido.
 3. iniciar_rascunho com o cabeçalho (sem "dias"), depois adicionar_dias em blocos de até 7 dias.
 4. publicar_rascunho com so_validar=true, mostre o resumo ao Rafael e só publique (so_validar=false) depois que ele confirmar.
+Para corrigir só uma parte do plano em vigor: iniciar_rascunho com do_plano_atual=true, adicionar_dias só com os dias que mudam (cada dia inteiro) e o passo 4.
 Ao publicar, os celulares da família são avisados na hora.
 Para analisar a semana, a semana passada, o mês (ou o tratamento): contexto_da_familia com de/ate do período (fechamentosDoDia, fechamentosDaSemana, tratamentos, dosesTomadas, analisesAnteriores),
 depois gravar_analise (pessoa = rafael, marina, theo ou "familia" para a família toda) com so_validar=true; mostre o texto ao Rafael e grave (so_validar=false) depois que ele confirmar — a análise aparece no Diário do app.
