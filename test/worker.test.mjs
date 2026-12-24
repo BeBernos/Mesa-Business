@@ -451,6 +451,15 @@ test("conector do Claude (MCP): contexto, rascunho em partes, validar e publicar
   assert.equal(meta.history[0].by, "Claude");
   assert.equal(await env.DB.prepare("SELECT v FROM chaves WHERE k = 'rascunho'").first(), null, "rascunho apagado depois de publicar");
 
+  // corrigir só um dia: o rascunho começa igual ao plano em vigor e o resto não muda
+  assert.equal((await tool("iniciar_rascunho", { cabecalho: {}, do_plano_atual: true })).dado.diasNoRascunho, dias.length);
+  assert.equal((await tool("iniciar_rascunho", { cabecalho: { do_plano_atual: true } })).dado.diasNoRascunho, dias.length, "aceito também dentro do cabecalho");
+  const mudado = structuredClone(dias[0]);
+  mudado.refeicoes.theo[0].titulo = "Título corrigido";
+  assert.deepEqual((await tool("adicionar_dias", { dias: [mudado] })).dado, { diasNoRascunho: dias.length, faltam: [], erros: [] });
+  assert.equal((await tool("publicar_rascunho", { so_validar: false })).dado.publicado, true);
+  assert.deepEqual((await tool("plano_atual")).dado, { ...ex, dias: [mudado, ...dias.slice(1)] });
+
   // trocar o endereço invalida o anterior
   await call("POST", "/api/mcp");
   assert.equal((await rpc("ping", {})).status, 404);
@@ -1089,7 +1098,10 @@ test("diário no servidor: fechamentos no contexto, gravar_analise (validar ante
     const r = (await res.json()).result;
     return { erro: !!r.isError, dado: (() => { try { return JSON.parse(r.content[0].text); } catch (e) { return r.content[0].text; } })() };
   };
+  // com plano no ar e peso anotado (o caso real da família), a tendência entra no contexto
+  await call("POST", "/api/log", { ops: [{ kind: "weight", day: hoje, person: "rafael", v: "83.5" }] });
   const c = (await tool("contexto_da_familia")).dado;
+  assert.deepEqual(c.tendenciaDePeso, { rafael: { mediaDe7Dias: 83.5, kgPorSemana: null } });
   assert.equal(c.fechamentosDoDia[0].energia, 4);
   assert.equal(c.fechamentosDaSemana[0].texto, "semana boa");
 
@@ -1233,6 +1245,27 @@ test("estimarTexto: kcal pelo texto livre (exemplos reais de 'comi outra coisa' 
   const nomes = t.map((x) => x.nome.toLowerCase());
   assert.equal(new Set(nomes).size, nomes.length - 3, "o açaí com granola, o Bis e o Wafer Bauducco aparecem em dois tamanhos");
   assert.ok(t.length >= 300 && t.every((x) => x.porcao && x.grupo && [x.kcal, x.proteina, x.carbo, x.gordura].every(Number.isFinite)));
+});
+
+test("cozinhar agora: total e porção de cada um, passos da refeição certa, comidas de festa", async () => {
+  const { juntarPorcoes, passosDe } = await import("../public/js/plan.js");
+  const it = (nome, qtd, unid, obs = "") => ({ nome, qtd, unid, obs });
+  const r = juntarPorcoes([
+    { pessoa: "rafael", itens: [it("Arroz", 60, "g"), it("Rabanada", 1, "un", "com ovo"), it("Salada", null, "à vontade")] },
+    { pessoa: "theo", itens: [it("Arroz", 30, "g"), it("Pão", 1, "fatia"), it("Pão", 20, "g")] },
+  ]);
+  assert.deepEqual(r.map((x) => [x.nome, x.qtd, x.unid, x.de.map((d) => d.pessoa).join()]),
+    [["Arroz", 90, "g", "rafael,theo"], ["Rabanada", 1, "un", "rafael"], ["Salada", null, "à vontade", "rafael"], ["Pão", 1, "fatia", "theo"], ["Pão", 20, "g", "theo"]], "unidades diferentes não somam");
+  assert.equal(r[1].de[0].obs, "com ovo");
+  const preparo = ["🔋 Lote: lagarto assado.", "Fatie fino.", "Jantar · Jantar: peito ao limão.", "Sobremesa da noite: mousse.", "🔋 Hoje é dia de preparo"];
+  assert.deepEqual(passosDe(preparo, "almoco"), ["🔋 Lote: lagarto assado.", "Fatie fino."]);
+  assert.deepEqual(passosDe(preparo, "jantar"), ["Peito ao limão."]);
+
+  const { estimarTexto } = await import("../public/js/comida.js");
+  const { readFileSync } = await import("node:fs");
+  const t = JSON.parse(readFileSync(new URL("../public/v3/data/alimentos.json", import.meta.url))).itens.map(([nome, porcao, kcal, proteina, carbo, gordura, grupo]) => ({ nome, porcao, kcal, proteina, carbo, gordura, grupo }));
+  assert.deepEqual(estimarTexto("2 taças de espumante, tender, chester, salpicão, coca zero, guaraná e coca-cola", t).reconhecidos,
+    ["Espumante (champanhe, champagne)", "Tender", "Chester assado", "Salpicão de frango", "Coca-Cola zero", "Guaraná", "Coca-Cola"]);
 });
 
 test("lista de compras: gramas de carne viram embalagens da Swift", async () => {

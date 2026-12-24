@@ -50,9 +50,12 @@ de água com a sequência de dias na meta. Se o plano chega sem carbo ou gordura
 (conferido contra um mês de valores escritos pela IA: cerca de 5 g de diferença por refeição).
 
 **Ficha da refeição** — porções em peso cru e pronto, opções para trocar, "comi só parte" (desmarca o que sobrou) e
-"outra coisa" (ou algo a mais): busca numa tabela offline com cerca de 420 comidas, marcas e redes do Brasil, soma vários
+"outra coisa" (ou algo a mais): busca numa tabela offline com cerca de 430 comidas, marcas e redes do Brasil, soma vários
 itens com quantidade, ou estima pelo texto ou por tipo e tamanho. Tudo fica marcado como estimativa, para a IA refinar, e um
 total com item desconhecido aparece como "ou mais", sem fingir que é exato.
+
+**Cozinhar agora** — o próximo almoço ou jantar da casa inteira numa tela de letra grande: o total cru de cada ingrediente,
+a porção de cada um na sua cor (peso pronto no arroz e no feijão), o que a criança não come e o passo a passo.
 
 **Comemos fora** — a refeição no restaurante é anotada uma vez para todos que estavam junto: metade, igual ou 1½ da sua
 porção para cada adulto, e só "comeu bem / pouco / recusou" para a criança.

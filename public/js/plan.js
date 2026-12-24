@@ -529,6 +529,28 @@ export function cozido(plano, it) {
   return `≈${Math.round((it.qtd * f) / 5) * 5}g pronto`;
 }
 
+/** Uma refeição para a família: soma cada ingrediente e guarda a porção de cada um, na ordem em que aparecem.
+ *  gente = [{ pessoa, itens }] → [{ nome, unid, qtd (null = sem quantidade), de: [{ pessoa, qtd, unid, obs }] }]. */
+export function juntarPorcoes(gente) {
+  const out = new Map();
+  for (const { pessoa, itens } of gente) for (const { nome, qtd, unid, obs } of itens) {
+    const k = `${nome}|${qtd == null ? "" : unid}`;
+    if (!out.has(k)) out.set(k, { nome, unid, qtd: null, de: [] });
+    const x = out.get(k);
+    if (qtd != null) x.qtd = (x.qtd || 0) + qtd;
+    x.de.push({ pessoa, qtd, unid, obs });
+  }
+  return [...out.values()];
+}
+
+/** Os passos do preparo que são do almoço ou do jantar: o plano escreve "Jantar · …" no que é da noite e nada no resto. */
+export function passosDe(preparo, tipo) {
+  const doTipo = tipo === "jantar" ? /^(jantar\s*[·:]\s*)+/i : /^(almoço\s*[·:]\s*)+/i;
+  const deOutraHora = /^(jantar|noite|sobremesa|lanche|café|ceia|🔋 hoje)/i;
+  return preparo.filter((s) => (tipo === "jantar" ? doTipo.test(s) : !deOutraHora.test(s)))
+    .map((s) => s.replace(doTipo, "").replace(/^./u, (c) => c.toUpperCase()));
+}
+
 export function fmtQtd(q, u) {
   if (q == null) return u || "";
   const r = (x) => (Math.round(x * 10) / 10).toLocaleString("pt-BR");

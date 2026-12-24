@@ -799,6 +799,48 @@ ok(/7\/|[1-9]\/\d+ refeições/.test(await p3.textContent(".diario")), "Diário:
 await p3.screenshot({ path: `${SHOTS}/v3-91-diario-plano-anterior.png`, fullPage: true });
 await ctx3.close();
 
+// ---------- cozinhar agora (com a trava) e o "Comi" no pé da tela: 12h10 de hoje, sem nada marcado hoje nem ontem ----------
+const ctx4 = await browser.newContext({ viewport: { width: 390, height: 700 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, timezoneId: tz, locale: "pt-BR" });
+await ctx4.addInitScript((v) => { localStorage.setItem("app_device_id", JSON.stringify("e2e-v3-marina")); localStorage.setItem("app_versao_vista", JSON.stringify(v)); }, (await import("../public/js/views/novidades.js")).VERSAO);
+const p4 = await ctx4.newPage();
+p4.on("pageerror", (e) => erros.push("cozinhar agora: " + e.message));
+await p4.clock.setFixedTime(new Date(`${hoje}T12:10:00-03:00`));
+await p4.request.post(base + "/api/login", { data: { password: senha } });
+await p4.goto(base + "/v3/#hoje");
+await p4.waitForSelector(".tl", { timeout: 15000 });
+await pausa(1200);
+await p4.evaluate(async (hj) => {
+  const { log } = await import("/js/sync.js"), { somaDias } = await import("/js/plan.js"), ontem = somaDias(hj, -1); // ontem em branco: a trava volta
+  for (const kind of ["eaten", "skip"]) for (const r of log.all(kind, (x) => x.day === hj || x.day === ontem)) log.del(kind, r.day, r.person, r.k);
+}, hoje);
+await p4.waitForSelector(".aviso-dia.trava");
+ok(/Almoço às 12:00/.test(await p4.textContent(".cozinhar")) && !(await p4.isVisible(".tl >> text=Almoço")), "cozinhar agora: aparece mesmo com a trava, e o resto do cardápio continua escondido");
+await p4.click(".cozinhar");
+await p4.waitForSelector(".cozinha .kit");
+const frango = await p4.textContent(".cozinha .kit >> nth=0");
+ok(["Rafael 100g", "Marina 80g", "Theo 50g", "230g"].every((x) => frango.includes(x)), "cozinhar agora: total e porção de cada um");
+ok(/Theo: não/.test(await p4.textContent(".cozinha .kit:has-text('Salada')")), "cozinhar agora: diz o que o Theo não come");
+await p4.screenshot({ path: `${SHOTS}/v3-94-cozinhar-agora.png` });
+await p4.click(".cozinha [data-k=fechar]");
+await p4.click(".who [data-p=theo]"); await p4.click(".who [data-p=rafael]");
+await p4.evaluate(async (hj) => { // o café já foi; falta o almoço das 13:00, daqui a mais de 30 min
+  const { log } = await import("/js/sync.js"), { resumoDia } = await import("/js/state.js");
+  log.set("eaten", hj, "rafael", resumoDia(hj, "rafael").refeicoes[0].id);
+}, hoje);
+await pausa(300);
+ok(!(await p4.$(".rapido")), "Comi no pé da tela: não aparece longe da hora");
+await p4.clock.setFixedTime(new Date(`${hoje}T12:45:00-03:00`));
+await p4.click(".who [data-p=marina]"); await p4.click(".who [data-p=rafael]");
+await p4.waitForSelector(".rapido:not([hidden]) >> text=Almoço");
+await p4.screenshot({ path: `${SHOTS}/v3-95-comi-no-pe.png` });
+await p4.locator(".now .go").scrollIntoViewIfNeeded(); await p4.evaluate(() => scrollBy(0, 200)); await pausa(400);
+ok(!(await p4.isVisible(".rapido")), "Comi no pé da tela: some quando o botão da refeição está à vista");
+await p4.evaluate(() => scrollTo(0, 0));
+await p4.click(".rapido [data-act=rapido]");
+await p4.waitForSelector("#toast.on >> text=Marcado");
+ok((await p4.$$eval(".tl .meal.done", (l) => l.length)) === 2, "Comi no pé da tela: marca a refeição");
+await ctx4.close();
+
 // ---------- subir plano pelo app (arquivo) ----------
 await p.evaluate(() => { location.hash = "ajustes"; });
 await p.click("[data-act=aj-menu]").catch(() => {});

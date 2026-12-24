@@ -3,6 +3,7 @@
 import { S, rerender, resumoDia, diaAberto, semCaloria, comeu, pulou, parcial, escolhida, cor, futuro, AVISO_FUTURO } from "../../js/state.js";
 import { log } from "../../js/sync.js";
 import { fmtQtd, cozido, consumido } from "../../js/plan.js";
+import { negrito } from "../../js/ui.js";
 import { salvarParte, trocarOpcao, definirAceite, foto, restaurar } from "../../js/acoes.js";
 import { esc, icon, fmt, abrirFolha, fecharFolha, toast } from "../ui.js";
 import { marcarComi } from "./hoje.js";
@@ -62,7 +63,7 @@ function html(m) {
     <button class="btn txt" data-act="parte-limpar" data-m="${esc(m.id)}">Desfazer</button></div>` : "";
   return `<small class="muted">${esc(m.nome)} · ${esc(m.hora)}</small><h2 class="h2">${esc(m.titulo || m.nome)}</h2>
     <div class="chips">${m.familia ? `<span class="chip">${icon("house", "sm")}família</span>` : ""}${rotulo ? `<button class="chip" data-act="ver-opcoes">${esc(rotulo)}</button>` : ""}${macros.map(([, v, u]) => `<span class="chip num">${fmt(v)}${u}</span>`).join("")}</div>
-    ${m.nota ? `<p class="muted">${esc(m.nota)}</p>` : ""}
+    ${m.nota ? `<p class="muted">${negrito(m.nota)}</p>` : ""}
     ${kid ? `<div class="sec"><span>Como foi?</span></div>${aceiteBotoes(m.id)}` : ""}
     ${parte}
     <div class="sec"><span>Ingredientes</span><span>peso cru${kid ? "" : " · toque no que não comeu"}</span></div>

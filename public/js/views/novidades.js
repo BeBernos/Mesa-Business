@@ -3,6 +3,16 @@
 
 export const NOVIDADES = [
   {
+    versao: "3.0.23", data: "2026-12-24", titulo: "Cozinhar agora: a panela e o prato de cada um",
+    itens: [
+      "**Cozinhar agora (na Hoje):** o próximo almoço ou jantar com o **total** de cada ingrediente e a **porção de cada um**, tudo na mesma tela, com o preparo embaixo. O que o Theo não come aparece como “Theo: não”.",
+      "**No celular da Marina, o cartão aparece mesmo com a trava.** O resto do cardápio continua como antes.",
+      "**Comi sempre à vista:** perto da hora da refeição, o botão fica no pé da tela, sem precisar rolar. O nome do prato também aparece no cartão “Agora”.",
+      "**Na busca:** espumante, tender, chester, peru, pernil, salpicão, Coca-Cola e Guaraná (normais e zero).",
+      "**Preparo:** sumiram os asteriscos no meio do texto.",
+    ],
+  },
+  {
     versao: "3.0.22", data: "2026-12-23", titulo: "A Mesa abre de uma vez só",
     itens: [
       "**Ao abrir:** a Mesa carregava duas vezes e a tela piscava enquanto os dados chegavam. Agora carrega uma vez, e a tela só muda quando tem algo novo para mostrar.",
