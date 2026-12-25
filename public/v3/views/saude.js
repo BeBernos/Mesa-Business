@@ -5,7 +5,7 @@ import { log } from "../../js/sync.js";
 import { md } from "../../js/ui.js";
 import { comidaXSintoma, historicoTestes, veredito, VEREDITOS, notasDe, ddmm, difDias, tendenciaPeso, DIAS_SEMANA, diaSemana } from "../../js/plan.js";
 import { lerSintoma } from "../../js/tratamento.js";
-import { sintomaDoFechamento } from "../../js/diario.js";
+import { sintomaDoFechamento, lerDia } from "../../js/diario.js";
 import { esc, icon, abrirFolha, fecharFolha, toast } from "../ui.js";
 
 const TOM = { passou: "var(--agua2)", leve: "var(--carb)", nao: "var(--prot)", andamento: "var(--fg2)", sem: "var(--fg3)" };
@@ -60,7 +60,8 @@ export function secoesSaude(p) {
 
   const sintomas = log.all("symptom", (r) => r.person === p.id).map((r) => { try { return { day: r.day, ...JSON.parse(r.v) }; } catch (e) { return null; } }).filter(Boolean);
   const doFechamento = log.all("day", (r) => r.person === p.id).map((r) => sintomaDoFechamento(r.day, r.v)).filter(Boolean);
-  const padroes = comidaXSintoma({ dias: diasVividos() }, p.id, (k, d, id) => log.get(k, d, p.id, id)?.v ?? null, [...sintomas, ...doFechamento], h);
+  const padroes = comidaXSintoma({ dias: diasVividos() }, p.id, (k, d, id) => log.get(k, d, p.id, id)?.v ?? null, [...sintomas, ...doFechamento], h,
+    log.all("day", (r) => r.person === p.id && lerDia(r.v).perguntou).map((r) => r.day));
   const padroesHtml = padroes.length ? `<div class="sec" style="margin-top:1.25rem"><span>Comida × sintoma</span></div><div class="glass card regras">${padroes.map((x) => `<div>
     <div class="lado-a-lado"><b>${esc(x.alimento)}</b><span class="num muted">${x.comSintoma} de ${x.dias} dias</span></div><i class="barra-c" style="--p:${x.comSintoma / x.dias}"></i>
     <small class="muted">sem ele: ${x.semEleComSintoma} de ${x.semEle} dias com sintoma</small></div>`).join("")}

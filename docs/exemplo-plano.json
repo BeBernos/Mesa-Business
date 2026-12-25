@@ -23,7 +23,8 @@
       "id": "theo", "nome": "Theo",
       "resumo": "3 anos · mesma comida da família",
       "metas": { "kcal": 1300, "proteina": 45 },
-      "restricoes": ["Alergia a ovo — utensílios separados"]
+      "restricoes": ["Alergia a ovo — utensílios separados"],
+      "alergias": ["ovo"]
     }
   ],
   "tiposDeDia": { "T": "Treino", "D": "Descanso", "X": "Treino 5h" },

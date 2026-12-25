@@ -28,7 +28,7 @@ export function abrirAtualizar(texto) {
 export function analisar(texto, nome = "") {
   const bruto = extrairJson(texto);
   const { plano, erros, avisos } = normalizarPlano(bruto);
-  if (!plano) {
+  if (erros.length) {
     pendente = { erros };
     return pintar(`<h2 class="h2">Não deu para usar ${esc(nome || "este plano")}</h2><p class="muted">Corrija os pontos abaixo (pode colar esta lista para o Claude consertar).</p>
       <div class="glass card regras">${erros.map((e) => `<div>• ${esc(e)}</div>`).join("")}</div>

@@ -9,7 +9,7 @@ import { extraDoCartao, aceiteBotoes } from "./ficha.js";
 import { urso, boneco, ceu } from "../desenhos.js";
 import { dosesDoDia, diaDoTratamento, lerSintoma, alertasRecentes, REFEICOES } from "../../js/tratamento.js";
 import { tratamentoAtivo, tratamentoDe, guardarTrat } from "./mais.js";
-import { analisesComFamilia, semanaAFechar } from "./diario.js";
+import { analisesComFamilia, semanaAFechar, cartaoTeste } from "./diario.js";
 import { api } from "../../js/sync.js";
 import { diaDe, DIAS_SEMANA, DIAS_LONGOS, MESES, diaSemana, somaDias, difDias, fmtQtd, metaAgua, horaPeloPulse, testesDoDia, destaqueDe } from "../../js/plan.js";
 import { esc, icon, aneis, garrafa, macros, dias, refeicao, cartaoDaVez, linhaDoTempo, toast, topo, abrirFolha, fecharFolha, nota } from "../ui.js";
@@ -92,7 +92,7 @@ function cartaoTratamento() {
 }
 
 function avisosDoDia(r, p, futuro) {
-  const out = [alertaMedico(), cartaoAnalise(), fecharDiaOuSemana(p, futuro), cartaoTratamento(), proximoPlano()];
+  const out = [alertaMedico(), cartaoAnalise(), fecharDiaOuSemana(p, futuro), cartaoTratamento(), S.data === hoje() ? cartaoTeste(S.pessoa, 7) : "", proximoPlano()];
   if (p.crianca && p.restricoes.length) out.push(`<div class="balao-urso">${urso("oi", 44)}<div class="balao"><b>${esc(p.restricoes.join(" · "))}</b><br>Vale para tudo o que ${esc(p.nome)} comer, também fora do plano.</div></div>`);
   const ctx = r.dia.contexto[S.pessoa];
   if (ctx) out.push(aviso(esc(ctx)));

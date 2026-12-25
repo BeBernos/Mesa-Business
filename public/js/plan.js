@@ -3,6 +3,7 @@
 // deriva o que as telas e as notificações precisam (totais, agenda, compras).
 // Especificação para humanos: docs/PROMPT-DIETA.md
 import { estimarMacros } from "./macros.js";
+import { alergiasDe, conferirAlergias } from "./alergia.js";
 
 export const FORMATO = "plano-familia/2";
 export const DIAS_SEMANA = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SAB"];
@@ -85,12 +86,13 @@ function normPessoa(p, i, erros) {
     atual: num(p.peso.atual), data: RE_DATA.test(p.peso.data || "") ? p.peso.data : "", meta: str(p.peso.meta, 40),
     historico: lista(p.peso.historico).filter((h) => Array.isArray(h) && RE_DATA.test(h[0]) && Number.isFinite(+h[1])).map((h) => [h[0], +h[1]]),
   } : null;
+  const restricoes = lista(p.restricoes).map((s) => str(s, 80)).filter(Boolean);
   return {
     id, nome: str(p.nome, 40) || id, cor: /^#[0-9a-f]{6}$/i.test(p.cor || "") && !ehVerde(p.cor) ? p.cor : CORES[i % CORES.length],
     resumo: str(p.resumo, 80), detalhe: str(p.detalhe, 160),
     metas: { kcal: kcalOk, proteina: num(m.proteina) || null, agua: num(m.agua) > 0 ? num(m.agua) : null },
     peso, suplementos: lista(p.suplementos).map((s) => str(s, 120)).filter(Boolean),
-    restricoes: lista(p.restricoes).map((s) => str(s, 80)).filter(Boolean),
+    restricoes, alergias: alergiasDe(lista(p.alergias).map((s) => str(s, 40)), restricoes),
     // criança: marca "comeu bem / pouco / recusou" em vez de contar calorias (o Theo é criança mesmo sem o campo)
     crianca: typeof p.crianca === "boolean" ? p.crianca : id === "theo",
   };
@@ -192,7 +194,7 @@ function semOpcoesRepetidas(dias) {
 
 /**
  * Recebe o JSON (objeto ou texto) e devolve { plano, erros, avisos }.
- * Se houver erros, o plano não deve ser publicado.
+ * Com qualquer coisa em `erros` o plano não pode ser publicado (mesmo que `plano` venha preenchido: é o caso da alergia).
  */
 export function normalizarPlano(entrada) {
   const erros = [];
@@ -316,7 +318,12 @@ export function normalizarPlano(entrada) {
   }
   if (semMacro.length) avisos.push(`${semMacro.length} refeição(ões) sem carbo ou gordura — a Mesa vai estimar pelos ingredientes; preencha os números (${semMacro.slice(0, 4).join("; ")}${semMacro.length > 4 ? ` +${semMacro.length - 4}` : ""})`);
 
-  return { plano: erros.length ? null : plano, erros: erros.slice(0, 40), avisos, rascunho: plano };
+  if (/(incha|sintoma|gases|dor )[^.\n"]{0,80}\d\s*\/\s*10\b|0 a 10\b/i.test(JSON.stringify([plano.notas, plano.testes, plano.regras])))
+    avisos.push("O texto usa a escala de 0 a 10 para sintoma: no app a pessoa anota de 0 a 3. Escreva o critério em 0 a 3");
+
+  // a alergia barra a publicação (`erros`), mas não some com um plano que a família já está usando (`plano`)
+  const alergia = conferirAlergias(plano);
+  return { plano: erros.length ? null : plano, erros: [...erros, ...alergia.erros].slice(0, 40), avisos: [...avisos, ...alergia.avisos.slice(0, 10)], rascunho: plano };
 }
 
 /** Tira o JSON de dentro de um texto: o próprio JSON, um bloco ```json``` ou um HTML com <script type="application/json" id="plano">. */
@@ -387,12 +394,14 @@ const NIVEL_SINTOMA = { leve: 1, moderado: 2, forte: 3 };
 /**
  * Alimentos que aparecem mais nos dias com sintoma. Só um padrão para conversar com o Claude, não uma prova.
  * plano: só `dias` é usado (dá para juntar os dias de vários planos). get(kind, data, mealId); sintomas: [{ day, nivel, hora }]. Um sintoma de manhã (antes das 12h) conta também para o dia anterior.
+ * perguntou: dias em que o app perguntou do intestino. Só entram eles e os dias com sintoma anotado: num dia sem pergunta,
+ * "nada anotado" não quer dizer "sem sintoma".
  * → [{ alimento, dias, comSintoma, semEle, semEleComSintoma }] (até 5, o mais forte primeiro)
  */
-export function comidaXSintoma(plano, pid, get, sintomas, ate) {
-  const ruins = new Set();
+export function comidaXSintoma(plano, pid, get, sintomas, ate, perguntou) {
+  const ruins = new Set(), valem = new Set(perguntou);
   for (const x of sintomas) if (NIVEL_SINTOMA[x.nivel]) { ruins.add(x.day); if (x.hora && x.hora < "12:00") ruins.add(somaDias(x.day, -1)); }
-  const dias = plano.dias.filter((d) => d.data <= ate).map((d) => ({ data: d.data, comido: comidoNoDia(plano, d.data, pid, (k, id) => get(k, d.data, id)) })).filter((d) => d.comido.length);
+  const dias = plano.dias.filter((d) => d.data <= ate && (valem.has(d.data) || ruins.has(d.data))).map((d) => ({ data: d.data, comido: comidoNoDia(plano, d.data, pid, (k, id) => get(k, d.data, id)) })).filter((d) => d.comido.length);
   if (dias.length < 5 || !dias.some((d) => ruins.has(d.data))) return [];
   const grupos = new Map(); // 1ª palavra do nome: "Feijão carioca" e "Feijão preto" contam juntos
   for (const d of dias) for (const n of d.comido) {
@@ -672,6 +681,13 @@ export function minutosDoPasso(t) {
   return m ? +m[1] : null;
 }
 
+/** Uma refeição (ou uma opção dela) como o aviso usa. */
+export const naAgenda = (m) => ({
+  t: m.hora, name: m.nome, pre: m.titulo, sub: "", kcal: m.kcal, tipo: m.tipo,
+  items: m.itens.map((it) => [it.nome.toLowerCase(), fmtQtd(it.qtd, it.unid)].filter(Boolean).join(" ")),
+  key: m.id,
+});
+
 /** Agenda compacta que o cron do Worker usa para as notificações. */
 export function agenda(plano) {
   const persons = Object.fromEntries(plano.pessoas.map((p) => [p.id, p.nome]));
@@ -679,11 +695,7 @@ export function agenda(plano) {
   for (const d of plano.dias) {
     const meals = {};
     for (const [pid, ms] of Object.entries(d.refeicoes)) {
-      meals[pid] = ms.map((m) => ({
-        t: m.hora, name: m.nome, pre: m.titulo, sub: "", kcal: m.kcal, tipo: m.tipo,
-        items: m.itens.map((it) => [it.nome.toLowerCase(), fmtQtd(it.qtd, it.unid)].filter(Boolean).join(" ")),
-        key: m.id,
-      }));
+      meals[pid] = ms.map(naAgenda);
     }
     const p0 = plano.pessoas[0];
     const testes = plano.testes.flatMap((t) => t.doses.filter((x) => x.data === d.data).map((x) => ({ pessoa: t.pessoa, alimento: t.alimento || t.grupo, n: x.n, k: `${t.alimento || t.grupo}-${x.n}`, quantidade: x.quantidade, refeicao: x.refeicao })));

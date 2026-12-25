@@ -170,6 +170,23 @@ async function carregarPlano() {
   render();
 }
 
+// ---------- virada do dia ----------
+let diaDoApp = hoje(), ultimoToque = Date.now();
+addEventListener("pointerdown", () => { ultimoToque = Date.now(); }, { capture: true, passive: true });
+/** O app fica dias aberto: quem estava em "hoje" passa para o novo hoje (senão a água e o "Comi" caem em ontem). Quem abriu
+ *  outro dia de propósito fica nele, e com uma folha aberta (fechando o dia de madrugada) espera ela fechar. */
+async function virarDia() {
+  const h = hoje(), era = diaDoApp;
+  if (h === era || folhaAberta() || document.querySelector(".cozinha")) return;
+  diaDoApp = h;
+  if (S.data !== era || S.viewing) return;
+  S.data = h;
+  if (S.meta) S.meta.today = h; // o plano que começa hoje entra mesmo sem internet
+  if (!S.plano) return;
+  await carregarPlano();
+  if (S.plano && !diaAberto(S.data)) { S.data = dataInicial(S.plano); render(); }
+}
+
 /** Tela de entrada; a resposta de um aviso tocado aparece por cima dela (como os botões da notificação no Android). */
 function travar() { bloqueio.telaBloqueio(iniciar); avisoV.abrirAviso(parametros); }
 
@@ -230,6 +247,7 @@ async function sincronizar(forcar = false) {
 }
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
+  virarDia();
   if (S.cfg && bloqueio.vencido()) return travar();
   sincronizar(true);
   render();
@@ -237,7 +255,11 @@ document.addEventListener("visibilitychange", () => {
 });
 addEventListener("online", () => sincronizar(true));
 addEventListener("mesa:atualizar", async () => { await sincronizar(true); toast("Atualizado"); });
-setInterval(() => { if (document.visibilityState === "visible") sincronizar(); }, 20000);
+setInterval(() => {
+  if (document.visibilityState !== "visible") return;
+  if (Date.now() - ultimoToque > 5 * 60e3) virarDia(); // tela acesa parada; quem está mexendo depois da meia-noite não é tirado do dia
+  sincronizar();
+}, 20000);
 
 // ---------- início ----------
 let swOk = false;

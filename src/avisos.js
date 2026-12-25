@@ -1,13 +1,13 @@
 // Cron, a cada minuto: refeições, doses, perguntas, água e avisos adiados.
-import { metaAgua } from "../public/js/plan.js";
+import { metaAgua, naAgenda, normalizarPlano } from "../public/js/plan.js";
 import { cfgTratamento, dosesDoDia } from "../public/js/tratamento.js";
 import { DONA } from "../public/js/trava.js";
-import { avisoDeAgua, cfgAgua } from "./agua.js";
-import { db, getJSON, gravarChave, lerChave, lerItens, lerMeta, tzOf } from "./banco.js";
+import { acordado, avisoDeAgua, cfgAgua } from "./agua.js";
+import { db, getJSON, gravarChave, lerChave, lerItens, lerMeta, lerPlanoBruto, tzOf } from "./banco.js";
 import { rebuildSched } from "./planos.js";
 import { HORARIOS, TETO, insistir, perguntasDoMomento } from "./proativo.js";
 import { pushMany } from "./push.js";
-import { addDays, dueBetween, localDate } from "./schedule.js";
+import { addDays, dueBetween, localDate, mealBody } from "./schedule.js";
 
 export async function tick(env, scheduledTime) {
   const devices = await lerItens(env, "dev:");
@@ -28,6 +28,7 @@ export async function tick(env, scheduledTime) {
   const vencidas = Object.entries(sonecas).filter(([, s]) => s.at <= to);
   for (const [, s] of vencidas) if (devices[s.deviceId]?.sub) targets.push({ device: devices[s.deviceId], payload: s.payload });
 
+  await tentar("trocas", () => trocasNosLembretes(env, sched, targets)); // antes das doses, que entram na frente do texto
   await tentar("doses", () => dosesNosLembretes(env, sched, targets));
   targets.push(...(await tentar("perguntas", () => perguntas(env, list, sched, to), [])));
   targets.push(...(await tentar("água", () => avisosDeAgua(env, list, sched, to), [])));
@@ -111,6 +112,23 @@ async function perguntas(env, aparelhos, sched, quando) {
   return targets;
 }
 
+// ---------- a pessoa trocou a opção: o lembrete diz o prato que ela escolheu, não o do plano ----------
+async function trocasNosLembretes(env, sched, targets) {
+  const refs = targets.map((t) => t.payload).filter((x) => x.kind === "meal" && x.eat);
+  const dias = [...new Set(refs.map((x) => x.eat.day))];
+  if (!dias.length) return;
+  const { results } = await (await db(env)).prepare(`SELECT day, person, k, v FROM log WHERE kind = 'swap' AND deleted = 0 AND day IN (${dias.map(() => "?").join(",")})`).bind(...dias).all();
+  const trocas = new Map(results.map((r) => [`${r.day}|${r.person}|${r.k}`, Number(r.v)])), planos = new Map();
+  for (const x of refs) {
+    const { day, person, k } = x.eat, i = trocas.get(`${day}|${person}|${k}`), id = sched.days?.[day]?.planId;
+    if (!i || !id) continue;
+    // as opções não ficam na agenda: abre o plano só quando alguém trocou (raro)
+    if (!planos.has(id)) planos.set(id, normalizarPlano((await lerPlanoBruto(env, id)) || "").plano);
+    const opcao = planos.get(id)?.dias.find((d) => d.data === day)?.refeicoes[person]?.find((m) => m.id === k)?.alternativas?.[i - 1];
+    if (opcao) x.body = mealBody(naAgenda(opcao));
+  }
+}
+
 // ---------- doses do tratamento: vão no mesmo lembrete da refeição (sem notificação extra), com o botão "Tomei" ----------
 async function dosesNosLembretes(env, sched, targets) {
   const cache = new Map();
@@ -146,7 +164,7 @@ async function avisosDeAgua(env, aparelhos, sched, quando) {
     const info = sched.agua?.[pid];
     if (info ? info.crianca : pid === "theo") continue; // agenda antiga sem o campo: mesma regra de js/plan.js
     const cfg = cfgAgua(JSON.parse((await lerChave(env, `agua-cfg:${pid}`)) || "null"));
-    if (!cfg.ligado || hm < cfg.acorda || hm >= cfg.dorme) continue;
+    if (!cfg.ligado || !acordado(cfg, hm)) continue;
     const a = await lerAvisos(env, pid, hoje);
     if (!cabeMaisUm(a)) continue;
     const d = await db(env);

@@ -49,7 +49,7 @@ function clip(s, n) {
   return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s;
 }
 
-function mealBody(m) {
+export function mealBody(m) {
   const head = [m.pre, m.sub].filter(Boolean).join(" · ");
   const items = (m.items || []).join(" + ");
   const kcal = m.kcal ? ` (${m.kcal} kcal)` : "";

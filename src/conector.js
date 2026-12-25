@@ -94,10 +94,11 @@ async function contextoFamilia(env, a = {}) {
     if (dia) vividos.push(dia);
   }
   const agoraHm = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
-  const adesao = {}, feitosEm = new Set(por("eaten").map((x) => `${x.day}|${x.person}|${x.k}`));
+  const adesao = {}, naoQuis = new Set(por("aceite").filter((x) => x.v === "recusou").map((x) => `${x.day}|${x.person}|${x.k}`));
+  const feitosEm = new Set(por("eaten").filter((x) => !naoQuis.has(`${x.day}|${x.person}|${x.k}`)).map((x) => `${x.day}|${x.person}|${x.k}`));
   // dia "com registro" = a pessoa anotou qualquer coisa nele (comida, pulei, água, fechamento, sintoma…): separa "não seguiu" de "não abriu o app"
   const comRegistro = new Set(r.filter((x) => REGISTRO_DO_DIA.has(x.kind)).map((x) => `${x.day}|${x.person}`));
-  const respondidas = new Set([...feitosEm, ...por("skip").map((x) => `${x.day}|${x.person}|${x.k}`)]);
+  const respondidas = new Set([...feitosEm, ...naoQuis, ...por("skip").map((x) => `${x.day}|${x.person}|${x.k}`)]);
   for (const d of vividos) {
     for (const [pid, todas] of Object.entries(d.refeicoes)) {
       // hoje só conta o que já passou (ou já foi respondido): a refeição que ainda vem não é falta
@@ -124,7 +125,7 @@ async function contextoFamilia(env, a = {}) {
   return {
     hoje, periodoAnalisado: { de: desde, ate: fim },
     planoAtual: info && plano ? { id: info.id, titulo: plano.titulo, de: plano.inicio, ate: plano.fim, publicadoPor: info.by || "",
-      pessoas: plano.pessoas.map((p) => ({ id: p.id, nome: p.nome, resumo: p.resumo, metas: p.metas, restricoes: p.restricoes, suplementos: p.suplementos })) } : null,
+      pessoas: plano.pessoas.map((p) => ({ id: p.id, nome: p.nome, resumo: p.resumo, metas: p.metas, restricoes: p.restricoes, alergias: p.alergias, suplementos: p.suplementos })) } : null,
     planosAnteriores: historico.slice(0, 6).map((h) => ({ titulo: h.title, de: h.from, ate: h.to })),
     pesos,
     tendenciaDePeso: Object.fromEntries((plano?.pessoas || []).filter((p) => !p.crianca && pesos[p.id]).map((p) => { const t = tendenciaPeso(pesos[p.id].sort(([a], [b]) => (a < b ? -1 : 1))); return [p.id, { mediaDe7Dias: t.media, kgPorSemana: t.porSemana }]; })),
@@ -158,7 +159,7 @@ async function contextoFamilia(env, a = {}) {
       .map((t) => ({ alimento: t.alimento, resultado: VEREDITOS[t.veredito], doses: t.doses.map((d) => `${d.dia}: ${d.v}`) }))])),
     comidaXSintoma: Object.fromEntries((plano?.pessoas || []).map((p) => [p.id, comidaXSintoma({ dias: vividos }, p.id, (k, dia, id) => valor.get(`${k}|${dia}|${p.id}|${id}`) ?? null,
       [...por("symptom").filter((x) => x.person === p.id).map((x) => ({ day: x.day, ...lerJsonSeguro(x.v) })),
-        ...por("day").filter((x) => x.person === p.id).map((x) => sintomaDoFechamento(x.day, x.v)).filter(Boolean)], hoje)])),
+        ...por("day").filter((x) => x.person === p.id).map((x) => sintomaDoFechamento(x.day, x.v)).filter(Boolean)], hoje, por("day").filter((x) => x.person === p.id && lerDia(x.v).perguntou).map((x) => x.day))])),
     adesao,
     comoLerAdesao: "percentual = refeições marcadas ÷ planejadas no período. percentualNosDiasComRegistro conta só os dias em que a pessoa anotou algo: a diferença entre os dois é app esquecido, não dieta furada. marcadasEmLote (3+ em 2 min: o 'comi o resto' das 21h30 ou a trava) e marcadasDepoisDoDia são marcações de memória: valem menos que as feitas na hora.",
     comoLerPeso: "tendenciaDePeso: média das pesagens dos últimos 7 dias e inclinação das últimas 6 semanas (null = poucas pesagens). Decida calorias pela tendência, nunca pela diferença entre duas pesagens.",
@@ -249,7 +250,7 @@ ${JSON.stringify(exemploDoFormato())}` },
       run: async (a) => {
         const bruto = JSON.stringify(await rascunho());
         const { plano, erros, avisos } = normalizarPlano(bruto);
-        if (!plano) throw new Error(`O plano tem erros:
+        if (erros.length) throw new Error(`O plano tem erros:
 - ${erros.join("\n- ")}`);
         if (a.so_validar !== false) return { valido: true, ...resumoDoPlano(plano, avisos) };
         const { status, resposta } = await publicar(env, ctx, bruto, "", "Claude");

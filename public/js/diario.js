@@ -28,6 +28,17 @@ export function sintomaDoFechamento(day, v) {
   return nivel ? { day, nivel } : null;
 }
 
+const DIAS_LIMPOS = 5, INCHACO_MAX = 1;
+/** "Pode começar o teste?": o inchaço ficou em 0 ou 1 (de 3) nos últimos 5 fechamentos em que o app perguntou?
+ *  dias: [{ data, fechamento, sintomas }], do mais novo para o mais velho; `sintomas` são os anotados fora do fechamento.
+ *  → { pode: true } | { pode: false, altos: [datas] } | { pode: null, faltam: quantos fechamentos } */
+export function podeComecarTeste(dias) {
+  const u = dias.filter((d) => d.fechamento?.perguntou).slice(0, DIAS_LIMPOS), desde = u.length === DIAS_LIMPOS ? u[u.length - 1].data : "";
+  const alto = (d) => (d.fechamento?.sintomas.inchaco || 0) > INCHACO_MAX || (d.sintomas || []).some((s) => s.tipo === "inchaco" && ["media", "forte"].includes(s.intensidade));
+  const altos = dias.filter((d) => d.data >= desde && alto(d)).map((d) => d.data).sort();
+  return altos.length ? { pode: false, altos } : u.length < DIAS_LIMPOS ? { pode: null, faltam: DIAS_LIMPOS - u.length } : { pode: true };
+}
+
 /** Segunda-feira da semana de `data` (semana de segunda a domingo). */
 export function segundaDe(data) {
   const d = new Date(`${data}T12:00:00Z`);

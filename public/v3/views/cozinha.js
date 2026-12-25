@@ -76,7 +76,10 @@ export function abrirCozinha(id) {
 }
 
 let wake = null;
-async function mostrarCozinha(sub, titulo, corpo) {
+const acender = async () => { try { wake = await navigator.wakeLock.request("screen"); } catch (e) {} };
+// sair do app solta a tela acesa: pede de novo na volta
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && document.querySelector("body > .cozinha")) acender(); });
+function mostrarCozinha(sub, titulo, corpo) {
   const el = document.createElement("div");
   el.className = "cozinha";
   el.setAttribute("role", "dialog");
@@ -85,15 +88,20 @@ async function mostrarCozinha(sub, titulo, corpo) {
   el.innerHTML = `<header class="hi"><div><small>${esc(sub)}</small><h1>${esc(titulo)}</h1></div>
       <button class="btn txt" data-k="fechar" aria-label="Fechar">${icon("x")}</button></header>
     ${corpo}`;
+  // o "voltar" do Android e o Esc fecham (CloseWatcher); onde ele não existe, só o Esc
+  const vigia = window.CloseWatcher ? new CloseWatcher() : null;
+  const esc27 = (e) => { if (e.key === "Escape") fechar(); };
+  const fechar = () => { el.remove(); vigia?.destroy(); removeEventListener("keydown", esc27); wake?.release().catch(() => {}); wake = null; };
+  if (vigia) vigia.onclose = fechar; else addEventListener("keydown", esc27);
   el.addEventListener("click", (e) => {
     const b = e.target.closest("[data-k]");
     if (!b) return;
-    if (b.dataset.k === "fechar") { el.remove(); wake?.release().catch(() => {}); wake = null; }
+    if (b.dataset.k === "fechar") fechar();
     else if (b.dataset.k === "item") { b.classList.toggle("got"); buzz(); }
     else b.classList.toggle("done");
   });
   document.body.append(el);
-  try { wake = await navigator.wakeLock.request("screen"); } catch (e) {}
+  acender();
 }
 
 export const acts = {

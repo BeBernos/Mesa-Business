@@ -72,7 +72,8 @@ vende: quantos pacotes ou qual peça, e quanto sobra.
 guiados, o peso vindo do app de treino, lido pela média de 7 dias e pela tendência da semana, e as análises escritas pelo
 Claude — por pessoa ou da família, da semana ou do mês —, que se abrem sozinhas até serem lidas.
 
-**Visão da criança** — sem calorias: "comeu bem / pouco / recusou" em cada refeição, a alergia sempre à vista e um urso
+**Visão da criança** — sem calorias: "comeu bem / pouco / recusou" em cada refeição, a alergia sempre à vista (plano com o
+alimento no prato dela é recusado) e um urso
 de mascote.
 
 **Atenta, sem encher** — avisos na hora da refeição que pulam o que já foi comido, com "Comi" e "15 min" na própria

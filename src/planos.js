@@ -34,7 +34,7 @@ export async function rebuildSched(env, meta) {
 export async function publicar(env, ctx, bruto, deviceId, por = "") {
   if (bruto.length > 3_000_000) return { status: 413, resposta: { error: "Plano grande demais (máx. 3 MB)" } };
   const { plano, erros, avisos } = normalizarPlano(bruto);
-  if (!plano) return { status: 422, resposta: { error: "O plano tem erros", erros, avisos } };
+  if (erros.length) return { status: 422, resposta: { error: "O plano tem erros", erros, avisos } };
 
   const meta = await lerMeta(env);
   // o mesmo plano de novo (dois toques em publicar, ou o Claude repetindo): nada muda e ninguém é avisado
