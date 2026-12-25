@@ -524,6 +524,24 @@ export function consumido(m, fora = [], outraKcal = 0, outraProt = 0, outraCarb 
   return { kcal: kcal + (Number(outraKcal) || 0), proteina: proteina + (Number(outraProt) || 0), carbo: mais(m.carbo, outraCarb), gordura: mais(m.gordura, outraGord) };
 }
 
+/** Comidas anotadas sem caloria conhecida (p = registro "partial" lido): o total com elas está incompleto. */
+export const semCaloria = (p) => (!p?.outra ? [] : p.semKcal ? [p.outra] : p.faltaKcal || []);
+
+/** A opção que vale (i = 0: a do plano). Mantém o id da refeição para o "comi" continuar valendo. */
+export function comOpcao(m, i) {
+  const alt = i > 0 && m.alternativas?.[i - 1];
+  return alt ? { ...alt, id: m.id, alternativas: m.alternativas, escolha: i } : { ...m, escolha: 0 };
+}
+
+/** O que foi comido num dia, na opção escolhida e com o "só parte" / "comi outra coisa". get(kind, mealId) → valor ou undefined.
+ *  → { refeicoes, feito: totais, incompleto: comidas sem caloria } */
+export function feitoNoDia(refeicoes, get) {
+  const ms = refeicoes.map((m) => comOpcao(m, +(get("swap", m.id) || 0))), comidas = ms.filter((m) => get("eaten", m.id));
+  const parte = (m) => { try { return JSON.parse(get("partial", m.id) || "null"); } catch (e) { return null; } };
+  return { refeicoes: ms, incompleto: comidas.flatMap((m) => semCaloria(parte(m))),
+    feito: totais(comidas.map((m) => { const p = parte(m); return p ? consumido(m, p.fora || [], p.outraKcal, p.outraProt, p.outraCarb, p.outraGord) : m; })) };
+}
+
 export function totais(refeicoes) {
   const t = { kcal: 0, proteina: 0, carbo: 0, gordura: 0 };
   for (const m of refeicoes || []) for (const k in t) t[k] += m[k] || 0;

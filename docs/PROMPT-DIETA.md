@@ -33,7 +33,7 @@ O app confere tudo antes de publicar. Se algo estiver errado, ele mostra a lista
 >     "id": "rafael", "nome": "Rafael",             // ids fixos: rafael, marina, theo
 >     "resumo": "Recompor sem forçar comida",     // 1 linha
 >     "detalhe": "2.400 treino / 2.200 descanso · 150g de proteína",
->     "metas": { "kcal": { "T": 2400, "D": 2200, "X": 2400 }, "proteina": 150, "agua": 3000 },   // kcal por tipo de dia, ou um número só; "agua" em ml (opcional; sem ela, 35 ml/kg)
+>     "metas": { "kcal": { "T": 2400, "D": 2200, "X": 2400 }, "proteina": 150, "agua": 3000 },   // kcal por tipo de dia, ou um número só; "agua" em ml: a meta final, o app sobe até ela em degraus (opcional; sem ela, 35 ml/kg)
 >     "peso": { "atual": 83.8, "data": "2026-10-17", "meta": "83–84 kg", "historico": [["2026-09-20", 84.2]] },  // opcional
 >     "suplementos": ["Ômega 3 2×/dia"], "restricoes": ["Alergia a ovo"], "alergias": ["ovo"],   // alergias: confere o prato e barra a publicação
 >     "crianca": false   // opcional; true = a Mesa marca "comeu bem / pouco / recusou" em vez de calorias (o Theo já é tratado como criança)           // opcionais
@@ -99,6 +99,7 @@ O app confere tudo antes de publicar. Se algo estiver errado, ele mostra a lista
 > 6. Uma saída por semana já planejada para a família, num almoço ou jantar de sexta a domingo (salvo se o pedido disser outra coisa): a refeição da saída tem `titulo` "Saída em família", os itens do que pedir com a porção de cada um (ex.: pizza, 2 fatias, e salada) e uma `nota` curta de como escolher. As kcal da saída entram na conta do dia.
 > 7. Item que a pessoa tirou das refeições 3 vezes ou mais, em um terço das vezes ou mais (no conector, `itensTirados`), não volta: sai ou é trocado por outro que cumpra o mesmo papel, com a soma do dia refeita.
 > 8. O JSON abre sem erro com `json.loads`.
+> 9. O plano tem até 3 semanas, ou uma revisão marcada no meio. O que a criança recusou não volta igual.
 >
 > Ao final, mostre um resumo: dias, refeições por pessoa e médias de kcal/proteína contra a meta.
 

@@ -81,8 +81,10 @@ function render() {
   // A tela de entrada também escreve em #app: por isso confere se o que está lá ainda é o desenho daqui
   const app = $("#app");
   if (html === ultimoHtml && app.firstElementChild === desenhado) return;
+  const abertos = new Set([...app.querySelectorAll("details[open] > summary")].map((x) => x.textContent)); // o que a pessoa abriu continua aberto
   app.innerHTML = ultimoHtml = html;
   desenhado = app.firstElementChild;
+  if (abertos.size) for (const x of app.querySelectorAll("details > summary")) if (abertos.has(x.textContent)) x.parentNode.open = true;
   animar();
   hojeV.vigiarRapido();
 }
@@ -254,6 +256,12 @@ document.addEventListener("visibilitychange", () => {
   avisoV.abrirAviso(parametros);
 });
 addEventListener("online", () => sincronizar(true));
+let avisouCheio = false;
+addEventListener("mesa:cheio", () => {
+  if (avisouCheio) return;
+  avisouCheio = true;
+  toast("O celular está sem espaço para a Mesa. Anote com internet e libere espaço");
+});
 addEventListener("mesa:atualizar", async () => { await sincronizar(true); toast("Atualizado"); });
 setInterval(() => {
   if (document.visibilityState !== "visible") return;

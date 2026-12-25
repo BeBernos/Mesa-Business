@@ -65,9 +65,14 @@ Most of what followed came from a month of real logs rather than from a feature 
 - **Fewer reminders.** The app's questions were almost never answered, so water and questions now share a cap of three a day,
   and a kind that keeps being ignored pauses itself.
 - **iPhone parity.** iOS doesn't show action buttons on web notifications, so tapping one opens a sheet with the same answers.
-- **The plan learns what people refuse.** An item removed at a third of the meals or more goes to the AI as a list of things to replace.
+- **The plan learns what people refuse.** An item removed at a third of the meals or more goes to the AI as a list of things to replace,
+  and the validation warns if the draft brings it back.
 - **Honest numbers.** Unknown calories show as "or more", weight is read as a trend instead of day to day, and a new plan no
   longer changes how past days are read.
+- **Goals that meet people where they are.** A distant water goal became a staircase: start lower, climb a step after five
+  good days in seven. The app and the reminder run the same function.
+- **Faster to open.** Modules were fetched level by level; preloading all of them cut the opening by about 30% on a simulated
+  slow network. Serving from cache first gained nothing more and risked mixed versions, so it was left out.
 - **A sturdier Worker.** Devices and passkeys moved from one shared KV list to a row each in D1, after two phones could undo
   each other's changes; each kind of reminder now fails on its own; and the server file was split by subject.
 

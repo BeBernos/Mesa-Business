@@ -1,6 +1,7 @@
 // Estado compartilhado entre as telas.
 import { LS, log } from "./sync.js";
-import { pessoaDe, diaDe, metaDoDia, totais, somaDias, consumido, lerAgendaPulse, tipoPeloPulse, planoDoDia } from "./plan.js";
+import { pessoaDe, diaDe, metaDoDia, metaAgua, totais, somaDias, comOpcao, feitoNoDia, semCaloria, lerAgendaPulse, tipoPeloPulse, planoDoDia } from "./plan.js";
+import { metaAguaNoDia } from "./metas.js";
 
 export const S = {
   tz: LS.get("app_tz", "America/Sao_Paulo"),
@@ -87,28 +88,23 @@ export function treinou(data, pid) {
 
 /** A opção escolhida para a refeição naquele dia (0 = a do plano). Mantém o id para o "comi" continuar valendo. */
 export function escolhida(data, pid, m) {
-  const i = +(log.get("swap", data, pid, m.id)?.v || 0);
-  const alt = i > 0 && m.alternativas?.[i - 1];
-  return alt ? { ...alt, id: m.id, alternativas: m.alternativas, escolha: i } : { ...m, escolha: 0 };
+  return comOpcao(m, +(log.get("swap", data, pid, m.id)?.v || 0));
 }
 
-/** Comidas anotadas sem caloria conhecida: o total com elas está incompleto. */
-export const semCaloria = (p) => (!p?.outra ? [] : p.semKcal ? [p.outra] : p.faltaKcal || []);
+export { semCaloria };
+
+/** Meta de água da pessoa num dia: a do plano (ou pelo peso), subindo em degraus. → { ml, final, subiu } */
+export const metaAguaDe = (pid, data) => metaAguaNoDia(metaAgua(S.plano, pid, pesoRecente(pid)), data, (d) => Number(log.get("water", d, pid)?.v || 0));
 
 /** Resumo de um dia para uma pessoa: refeições, metas, consumido. */
 export function resumoDia(data, pid) {
   const plano = planoAberto(data);
   const d = diaDe(plano, data);
-  const ms = ((d && d.refeicoes[pid]) || []).map((m) => escolhida(data, pid, m));
+  const { refeicoes: ms, feito, incompleto } = feitoNoDia((d && d.refeicoes[pid]) || [], (kind, id) => log.get(kind, data, pid, id)?.v);
   const pulse = agendaPulse(data, pid);
   const tipo = tipoPeloPulse(d ? d.tipo[pid] : "T", pulse);
   const naoTreinou = d && d.seNaoTreinar[pid] && !treinou(data, pid);
   const meta = metaDoDia(plano, pid, naoTreinou ? "D" : tipo);
-  const feito = totais(ms.filter((m) => comeu(data, pid, m.id)).map((m) => {
-    const p = parcial(data, pid, m.id);
-    return p ? consumido(m, p.fora || [], p.outraKcal, p.outraProt, p.outraCarb, p.outraGord) : m;
-  }));
-  const incompleto = ms.filter((m) => comeu(data, pid, m.id)).flatMap((m) => semCaloria(parcial(data, pid, m.id)));
   return { dia: d, refeicoes: ms, tipo, meta, plano: totais(ms), feito, incompleto, naoTreinou, pulse };
 }
 

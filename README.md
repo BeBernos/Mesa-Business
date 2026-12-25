@@ -44,8 +44,8 @@ with the passkey asked on tap, four macro rings and a stricter rule: what belong
 ## What it does
 
 **Today** — one timeline per person: the meal that is due *now* (tap anywhere on it to open the sheet), the rest of the
-day, treatment doses and symptoms at their time. Whoever logs for a child can close both days in one tap in the evening. Four rings — calories, protein, carbs and fat — plus a water bottle with
-a streak. If the plan arrives without carbs or fat, Mesa estimates them from the ingredients (checked against a month
+day, treatment doses and symptoms at their time. Whoever logs for a child can close both days in one tap in the evening. One line holds the four rings — calories, protein, carbs and fat —, their numbers and a water bottle with
+a streak; whoever is far from the water goal starts lower and climbs 250 ml at a time, after meeting it on 5 of 7 days. If the plan arrives without carbs or fat, Mesa estimates them from the ingredients (checked against a month
 of AI-written values: about 5 g off per meal).
 
 **The meal sheet** — portions in raw and cooked weight, meal options to swap, "ate only part" (tick off what was left) and
@@ -68,7 +68,8 @@ split the store, and shows the cost from the family's grocery app. Meat, planned
 store sells it: how many packs or which cut, and how much is left over.
 
 **Diary** — close the day (energy, mood, symptoms) and the week, food × symptom patterns, guided reintroduction tests,
-weight from the training app read as a 7-day average and weekly trend, and Claude's written reviews — per person or for
+weight from the training app read as a 7-day average and weekly trend, how many calories the body really burns (from what
+was eaten and what the weight did, only after four well-logged weeks), and Claude's written reviews — per person or for
 the family, by week or month — which open on their own until read.
 
 **Child view** — no calories: "ate well / a little / refused" per meal, the allergy always in sight (a plan that puts
@@ -103,8 +104,8 @@ scheduler, push sender and MCP server at once, and the **family's own Claude**, 
 <p align="center"><img src="docs/images/fluxo-en.png" alt="The monthly loop: read, draft, validate, publish, live, learn" width="100%"></p>
 
 **The AI loop** — MCP tools let Claude read the month (adherence, leftovers, items people keep removing, swaps, symptoms, tests,
-weight trend, water, training, cost), write the plan in 7-day parts, validate it with the same engine the app uses and publish only after the
-user says yes. Every phone is notified the moment it is published.
+weight trend, water, training, cost) as one short summary per day, asking for detail only when needed, write the plan in 7-day parts, validate it with the same engine the app uses and publish only after the
+user says yes. Validation also warns when the draft repeats something a person keeps removing or a child refused. Every phone is notified the moment it is published.
 
 ### Design decisions
 

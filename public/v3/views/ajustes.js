@@ -1,10 +1,11 @@
 // Ajustes: menu por assunto (com o resumo em cada linha) e uma página por assunto — este celular, notificações,
 // lembretes, água, tratamento, plano do mês, Claude, família e treino, segurança e app.
-import { S, rerender, hoje, acompanhaIntestino } from "../../js/state.js";
+import { S, rerender, hoje, acompanhaIntestino, metaAguaDe } from "../../js/state.js";
 import { REFEICOES, diaDoTratamento } from "../../js/tratamento.js";
 import { DIAS_SEMANA, DIAS_LONGOS, ddmm } from "../../js/plan.js";
 import { tratamentoDe, guardarTrat } from "./mais.js";
-import { icon, esc, topo, abrirFolha, fecharFolha, toast } from "../ui.js";
+import { icon, esc, litros, topo, abrirFolha, fecharFolha, toast } from "../ui.js";
+import { DEGRAUS } from "../../js/metas.js";
 import { VERSAO, NOVIDADES, novasDesde } from "../../js/views/novidades.js";
 import { LS, api, log } from "../../js/sync.js";
 import { putDevice, permissao, ehIphone, ativarPush, proximosAvisos, testarAviso, aparelhosDaFamilia, outrosTrocam, enderecoClaude, sair, PRESETS } from "../../js/aparelho.js";
@@ -60,7 +61,9 @@ function secaoAgua() {
   const c = cfgAgua.get(p.id);
   if (!c) api(`/api/agua-cfg/${encodeURIComponent(p.id)}`).then((r) => { cfgAgua.set(p.id, r); rerender(); }).catch(() => {});
   const v = c || { ligado: true, acorda: "07:00", dorme: "22:00" };
-  return `<form class="rows" data-agua data-p="${esc(p.id)}" onsubmit="return false">
+  const meta = metaAguaDe(p.id, hoje());
+  return `<p class="muted">Meta de hoje: <b>${litros(meta.ml)} L</b>.${meta.ml < meta.final ? ` Sobe ${DEGRAUS.passo} ml quando ${esc(p.nome)} bate a meta em ${DEGRAUS.precisa} de ${DEGRAUS.dias} dias, até ${litros(meta.final)} L.` : ""}</p>
+  <form class="rows" data-agua data-p="${esc(p.id)}" onsubmit="return false">
     <label class="row"><span class="grow"><div>Lembrar de beber água</div><div class="sub">${v.pausado ? `Em pausa até ${ddmm(v.pausado)}: 7 avisos sem resposta. Volta quando ${esc(p.nome)} anotar água` : `Só quando a água de ${esc(p.nome)} estiver atrasada, no máximo 3 por dia e com 4 h entre um e outro`}</div></span>
       <input type="checkbox" name="ligado" ${v.ligado ? "checked" : ""}></label>
     <label class="row"><span class="grow">Acorda</span><input class="input hora" type="time" name="acorda" value="${esc(v.acorda)}"></label>

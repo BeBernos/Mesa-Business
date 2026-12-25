@@ -55,7 +55,7 @@ Duas famílias, as duas embutidas no app (`/fonts`):
 
 | Papel | Estilo |
 |---|---|
-| Número do anel | Outfit 200 · 1,75 rem (1,5 rem com quatro anéis), gradiente branco → `--kcal2` |
+| Número das calorias | Outfit 200 · 1,75 rem, gradiente branco → `--kcal2` |
 | Nome "Mesa" na entrada | Outfit 200 · 3,2 rem |
 | Título de folha (`.h2`) | Outfit 400 · 1,375 rem |
 | Saudação do topo | Outfit 400 · 1,1–1,375 rem |
@@ -82,9 +82,10 @@ Duas famílias, as duas embutidas no app (`/fonts`):
 
 | Componente | Onde | Como é |
 |---|---|---|
-| **Anéis** (`aneis()`, `.rings`) | Hoje | Até quatro anéis concêntricos (kcal, proteína, carbo, gordura) com ponta redonda; o número do meio é o herói. Carbo e gordura só aparecem se o plano tiver a meta. |
-| **Garrafa** (`garrafa()`, `.bottle`) | Hoje | A água sobe com uma onda animada; o "+" soma 250 ml. |
-| **Macros** (`macros()`, `.macro3`) | Hoje | Três colunas: rótulo, número e uma linha de 2 px na cor do dado. |
+| **Painel** (`aneis()`, `.painel`) | Hoje | Uma linha só, com 6 rem de altura: os anéis, o número das calorias (o herói) com os macros embaixo e a garrafa. |
+| **Anéis** (`.rings`) | No painel | Até quatro anéis concêntricos (kcal, proteína, carbo, gordura) com ponta redonda. Carbo e gordura só aparecem se o plano tiver a meta. |
+| **Garrafa** (`garrafa()`, `.bottle`) | No painel | A água sobe com uma onda animada; o "+" soma 250 ml. |
+| **Macros** (`macros()`, `.macro3`) | No painel | Três colunas: rótulo, número e uma linha de 2 px na cor do dado. |
 | **Faixa de dias** (`dias()`, `.days`) | Hoje | Os 7 dias do plano; o aberto tem um anel fino, os passados um pontinho. |
 | **Avatares** (`avatares()`, `.who`) | Topo | Bolinhas sobrepostas com a inicial; a pessoa aberta fica acesa. |
 | **Linha do tempo** (`.tl`) | Hoje | Refeições (`.meal`), doses e sintomas no horário, ligados por um fio fino. |
@@ -95,7 +96,7 @@ Duas famílias, as duas embutidas no app (`/fonts`):
 | **Linhas** (`.rows` / `.row`) | Ajustes, listas | Grupo com cantos de `1rem`, linhas separadas por `--line`, ícone à esquerda e seta à direita. |
 | **Cartão do celular** (`.perfil`) | Ajustes | Avatar com a inicial na cor de quem o celular abre, nome do aparelho e a quem avisa. |
 | **Resposta ao aviso** (`.aviso-respostas`) | Ao tocar numa notificação | Folha com o texto do aviso e um botão por resposta, largura toda, um embaixo do outro; o primeiro com o gradiente. Aparece até por cima da tela de entrada. |
-| **Avisos do dia** (`.aviso-dia`) | Hoje | Cartões de vidro; `.alerta` com borda quente; `.medico` para sinais que pedem consulta. |
+| **Avisos do dia** (`.aviso-dia`) | Hoje | Cartões de vidro; o que o plano diz do dia vai num só, sem frase repetida; `.alerta` com borda quente; `.medico` para sinais que pedem consulta. |
 | **Trava da marcação** (`.aviso-dia.trava`) | Hoje (só no celular da Marina) | Cadeado + o que falta marcar (dela e do Theo), com **Comi** e **Pulei** em cada linha; embaixo, quantos dias faltam para soltar. |
 | **O dia num toque** (`.toque`) | Hoje (só no celular da Marina) | À noite, ou no dia seguinte se ficou para trás: uma linha por pessoa, com **Segui**, **Em parte** e **Fugi**; para o Theo, as três carinhas do urso. |
 | **Comemos fora** (`.junto`) | Hoje → "+" | A folha de "Comi outra coisa" com a refeição em chips no topo e, embaixo, uma linha por pessoa: metade, igual ou 1½; para o Theo, como ele comeu. |

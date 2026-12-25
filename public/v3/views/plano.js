@@ -1,8 +1,8 @@
 // Plano (spec §7.7): a semana em grade (dias × refeições), o mês por semanas, a busca ("quando tem frango?"),
 // imprimir a semana e o fechamento do mês com o pedido do próximo plano ao Claude.
-import { S, rerender, hoje, resumoDia, comeu, pulou, pesoRecente, agoraMin, minDe } from "../../js/state.js";
+import { S, rerender, hoje, resumoDia, comeu, pulou, metaAguaDe, agoraMin, minDe } from "../../js/state.js";
 import { log } from "../../js/sync.js";
-import { semanas, listaDeCompras, buscarNoPlano, fmtQtd, DIAS_SEMANA, diaSemana, ddmm, metaAgua, somaDias, custoDaLista, quantidadesDoLote, notasDe, pessoaDe } from "../../js/plan.js";
+import { semanas, listaDeCompras, buscarNoPlano, fmtQtd, DIAS_SEMANA, diaSemana, ddmm, somaDias, custoDaLista, quantidadesDoLote, notasDe, pessoaDe } from "../../js/plan.js";
 import { passo, md } from "../../js/ui.js";
 import { lerDia, notaSintomasDia, linkClaude } from "../../js/diario.js";
 import { esc, icon, litros, topo, abrirFolha } from "../ui.js";
@@ -30,14 +30,13 @@ function bola(d, m) {
 
 function grade(w) {
   const dias = S.plano.dias.filter((d) => d.data >= w.de && d.data <= w.ate);
-  const meta = metaAgua(S.plano, S.pessoa, pesoRecente(S.pessoa));
   return `<div class="grade">${dias.map((d) => {
     const ms = resumoDia(d.data, S.pessoa).refeicoes;
     const agua = Number(log.get("water", d.data, S.pessoa)?.v || 0);
     return `<button class="dia-g ${d.data === hoje() ? "hoje" : ""}" data-act="plano-dia" data-d="${d.data}" aria-label="${DIAS_SEMANA[diaSemana(d.data)]} ${ddmm(d.data)}: ${ms.filter((m) => comeu(d.data, S.pessoa, m.id)).length} de ${ms.length} refeições">
       <span class="dn"><small>${cap(DIAS_SEMANA[diaSemana(d.data)].slice(0, 3).toLowerCase())}</small><b class="num">${+d.data.slice(8, 10)}</b></span>
       <span class="bolas">${ms.map((m) => bola(d.data, m)).join("")}</span>
-      <span class="agua-g ${agua >= meta ? "ok" : ""}">${agua ? `${litros(agua)} L` : ""}</span></button>`;
+      <span class="agua-g ${agua >= metaAguaDe(S.pessoa, d.data).ml ? "ok" : ""}">${agua ? `${litros(agua)} L` : ""}</span></button>`;
   }).join("")}</div>`;
 }
 

@@ -1,4 +1,4 @@
-// Regras da 3.0.24: alergia, pode começar o teste, quantidade digitada, carrinho por período e pessoa, troca de opção nos avisos e na Cesta.
+// Regras da 3.0.24 e da 3.1.0: alergia, pode começar o teste, quantidade digitada, carrinho por período e pessoa, água em degraus, gasto real, limpeza do celular e plano que aprende.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -7,6 +7,10 @@ import { normalizarPlano } from "../public/js/plan.js";
 import { acharFaltas, estimarTexto } from "../public/js/comida.js";
 import { podeComecarTeste, lerDia } from "../public/js/diario.js";
 import { estadoDoItem } from "../public/js/carrinho.js";
+import { DEGRAUS, gastoReal, metaAguaNoDia } from "../public/js/metas.js";
+import { velhos } from "../public/js/sync.js";
+import { avisosDoAprendizado } from "../src/aprendizado.js";
+import { addDays } from "../src/schedule.js";
 
 const tabela = JSON.parse(readFileSync(new URL("../public/v3/data/alimentos.json", import.meta.url))).itens
   .map(([nome, porcao, kcal, proteina, carbo, gordura, grupo]) => ({ nome, porcao, kcal, proteina, carbo, gordura, grupo }));
@@ -71,4 +75,64 @@ test("carrinho: semana, mês e pessoa conversam; a marca mais nova vale", () => 
   assert.deepEqual(estadoDoItem(ps, [mes, { ...semana, v: "0", updated: 2 }]), { v: "", falta: 150 }, "desmarcar a semana por cima do mês");
   assert.equal(estadoDoItem(ps, [{ ...mes, v: "casa" }]).v, "casa");
   assert.deepEqual(estadoDoItem([], [mes]), { v: "", falta: 0 });
+});
+
+test("água em degraus: sobe com 5 de 7 dias na meta, até a do plano, e nunca desce", () => {
+  const i = DEGRAUS.inicio, dia = (n) => addDays(i, n), sempre = (ml) => () => ml;
+  assert.deepEqual(metaAguaNoDia(1800, dia(30), sempre(3000)), { ml: 1800, final: 1800, subiu: false }, "meta pequena vale direto");
+  assert.equal(metaAguaNoDia(3000, addDays(i, -1), sempre(0)).ml, 3000, "antes do começo vale a antiga");
+  assert.equal(metaAguaNoDia(3000, dia(0), sempre(0)).ml, 2250);
+  assert.equal(metaAguaNoDia(3000, dia(60), sempre(2000)).ml, 2250, "sem bater a meta, fica no degrau");
+  assert.equal(metaAguaNoDia(3000, dia(4), sempre(3000)).ml, 2250);
+  assert.deepEqual(metaAguaNoDia(3000, dia(5), sempre(3000)), { ml: 2500, final: 3000, subiu: true });
+  assert.equal(metaAguaNoDia(3000, dia(6), sempre(3000)).subiu, false, "o aviso é só no dia em que sobe");
+  assert.equal(metaAguaNoDia(3000, dia(60), sempre(2250)).ml, 2500, "o degrau novo pede a meta nova");
+  assert.deepEqual(metaAguaNoDia(3000, dia(40), (d) => (d < dia(15) ? 3000 : 0)), { ml: 3000, final: 3000, subiu: false }, "chegou na meta, não desce");
+  assert.equal(metaAguaNoDia(2400, dia(30), sempre(3000)).ml, 2400, "o último degrau para na meta do plano");
+  const falhou = new Set([dia(1), dia(4)]);
+  assert.equal(metaAguaNoDia(3000, dia(7), (d) => (falhou.has(d) ? 0 : 2300)).ml, 2500, "dois dias ruins em sete não impedem");
+});
+
+test("gasto real: consumo menos o que o peso mudou; sem 4 semanas boas, diz o que falta", () => {
+  const hoje = "2027-02-10", dias = (n, kcal = 2100) => Array.from({ length: n }, (_, i) => ({ data: addDays(hoje, -i - 1), kcal, bom: true }));
+  const pesos = (kgPorDia, n = 10, ruido = 0) => Array.from({ length: n }, (_, i) => [addDays(hoje, -27 + i * 3), 85 + kgPorDia * i * 3 + (i % 2 ? ruido : -ruido)]);
+  assert.deepEqual(gastoReal(dias(28), pesos(-0.05), hoje), { pronto: true, kcal: 2500, margem: 100, dias: 28 }, "perde 0,35 kg/semana comendo 2.100");
+  assert.equal(gastoReal(dias(28), pesos(0), hoje).kcal, 2100, "peso parado: gasta o que come");
+  assert.deepEqual(gastoReal(dias(19), pesos(0), hoje), { pronto: false, dias: 19, precisaDias: 20, pesagens: 10, precisaPesagens: 8, oscila: false });
+  assert.equal(gastoReal(dias(28), pesos(0, 7), hoje).pronto, false, "poucas pesagens");
+  assert.equal(gastoReal(dias(28).map((d) => ({ ...d, bom: false })), pesos(0), hoje).dias, 0, "dia pela metade não conta");
+  assert.equal(gastoReal([{ data: hoje, kcal: 9000, bom: true }, ...dias(20)], pesos(0), hoje).kcal, 2100, "hoje não entra");
+  assert.equal(gastoReal(dias(28), pesos(0, 10, 1.5), hoje).oscila, true, "balança sem sentido: não inventa número");
+});
+
+test("limpeza do celular: sai o antigo e o apagado; fica o que a conta usa e o que ainda vai subir", () => {
+  const agora = Date.parse("2027-06-01T12:00:00Z"), novo = agora - 864e5;
+  const rows = new Map([["eaten", "2026-12-01"], ["eaten", "2027-05-01"], ["weight", "2026-01-01"], ["test", "2026-01-01"], ["cfg", "2000-01-01"], ["water", "2026-12-26"], ["shop", "mes-2026-12"], ["shop", "tudo-2027-05-20"], ["partial", "2026-12-02"]]
+    .map(([kind, day]) => [`${kind}|${day}||`, { kind, day, person: "", k: "", deleted: 0, updated: novo }]));
+  rows.set("skip|2027-05-30||", { kind: "skip", day: "2027-05-30", deleted: 1, updated: agora - 10 * 864e5 });
+  rows.set("skip|2027-05-31||", { kind: "skip", day: "2027-05-31", deleted: 1, updated: novo });
+  assert.deepEqual(velhos(rows, [{ kind: "partial", day: "2026-12-02", person: "", k: "" }], agora), ["eaten|2026-12-01||", "shop|mes-2026-12||", "skip|2027-05-30||"]);
+});
+
+test("plano que aprende: item tirado, prato recusado, falta de familia e plano longo", () => {
+  const prato = (t, itens, mais) => ref(itens, { titulo: t, ...mais });
+  const dias = Array.from({ length: 28 }, (_, i) => ({ data: addDays("2027-02-01", i), refeicoes: { rafael: [prato("Frango", [["Morango", 100, "g"]], i ? { familia: true } : {})], theo: [prato("Frango (porção do Theo)", [["Arroz", 30, "g"]])] } }));
+  const p = normalizarPlano({ ...plano({}), dias }).plano;
+  const avisos = avisosDoAprendizado(p, { rafael: [{ item: "morango", tirou: 7, de: 20 }, { item: "Arroz", tirou: 3, de: 20 }] }, [{ pessoa: "theo", titulo: "Frango (porção do Theo)" }, { pessoa: "theo", titulo: "Frango (porção do Theo)" }]);
+  assert.equal(avisos.length, 4, avisos.join("\n"));
+  assert.match(avisos[0], /Rafael tirou "morango" em 7 de 20 refeições, e ele volta em 28/);
+  assert.match(avisos[1], /Theo não quis .* 2 vezes/);
+  assert.match(avisos[2], /familia.*1 dia\(s\) \(01\/02\)/);
+  assert.match(avisos[3], /28 dias.*15\/02/);
+  assert.deepEqual(avisosDoAprendizado(normalizarPlano({ ...plano({}), dias: dias.slice(1, 15) }).plano, {}, []), []);
+});
+
+test("abertura: a página pede de uma vez todos os módulos, e todos estão guardados para uso sem internet", () => {
+  const ler = (u) => readFileSync(new URL(`../public${u}`, import.meta.url), "utf8"), vistos = new Set();
+  const seguir = (u) => { if (vistos.has(u)) return; vistos.add(u); for (const [, x] of ler(u).matchAll(/^\s*(?:import|export)[^;]*?from "([^"]+)"/gm)) seguir(new URL(x, `https://x${u}`).pathname); };
+  seguir("/v3/app.js");
+  vistos.delete("/v3/app.js");
+  const pedidos = [...ler("/v3/index.html").matchAll(/modulepreload" href="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual([...pedidos].sort(), [...vistos].sort());
+  for (const u of vistos) assert.ok(ler("/sw.js").includes(`"${u}"`), `${u} falta em ASSETS`);
 });

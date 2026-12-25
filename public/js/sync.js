@@ -4,7 +4,8 @@
 
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  // sem espaço (ou guardar bloqueado): a tela avisa em vez de perder em silêncio (app.js ouve "mesa:cheio")
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { globalThis.dispatchEvent?.(new Event("mesa:cheio")); } },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} },
 };
 export { LS };
@@ -33,6 +34,14 @@ export async function api(path, opts = {}) {
 }
 
 const key = (kind, day, person = "", k = "") => `${kind}|${day}|${person}|${k}`;
+
+const DIAS_NO_CELULAR = 120, SEMPRE = new Set(["cfg", "weight", "test", "water"]); // água: a meta em degraus refaz a conta desde o começo
+/** O celular guarda ~120 dias (o servidor guarda tudo). Sai também o que foi apagado há mais de uma semana; a fila fica. */
+export function velhos(rows, pending, agora) {
+  const corte = new Date(agora - DIAS_NO_CELULAR * 864e5).toISOString().slice(0, 10), fila = new Set(pending.map((p) => key(p.kind, p.day, p.person, p.k)));
+  const dia = (r) => /\d{4}-\d{2}(-\d{2})?/.exec(r.day)?.[0] || ""; // compras guardam por período: "mes-2026-12", "tudo-2026-12-21"
+  return [...rows].filter(([k, r]) => !fila.has(k) && (r.deleted ? r.updated < agora - 7 * 864e5 : !SEMPRE.has(r.kind) && dia(r) < corte)).map(([k]) => k);
+}
 
 export const log = {
   rows: new Map(Object.entries(LS.get("app_log_rows", {}))),
@@ -133,6 +142,7 @@ export const log = {
       }
       if (row.updated > this.since) this.since = row.updated;
     }
+    if (r.rows.length) for (const k of velhos(this.rows, this.pending, Date.now())) this.rows.delete(k);
     this._save();
     if (changed) this._emit();
     return changed;

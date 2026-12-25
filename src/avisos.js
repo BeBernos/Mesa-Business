@@ -2,6 +2,7 @@
 import { metaAgua, naAgenda, normalizarPlano } from "../public/js/plan.js";
 import { cfgTratamento, dosesDoDia } from "../public/js/tratamento.js";
 import { DONA } from "../public/js/trava.js";
+import { DEGRAUS, metaAguaNoDia } from "../public/js/metas.js";
 import { acordado, avisoDeAgua, cfgAgua } from "./agua.js";
 import { db, getJSON, gravarChave, lerChave, lerItens, lerMeta, lerPlanoBruto, tzOf } from "./banco.js";
 import { rebuildSched } from "./planos.js";
@@ -170,7 +171,9 @@ async function avisosDeAgua(env, aparelhos, sched, quando) {
     const d = await db(env);
     const agua = await d.prepare(`SELECT v, updated FROM log WHERE kind = 'water' AND day = ? AND person = ? AND deleted = 0`).bind(hoje, pid).first();
     const peso = await d.prepare(`SELECT v FROM log WHERE kind = 'weight' AND person = ? AND deleted = 0 ORDER BY day DESC LIMIT 1`).bind(pid).first();
-    const metaMl = metaAgua({ pessoas: [{ id: pid, metas: { agua: info?.meta || null }, peso: { atual: info?.peso || null } }] }, pid, Number(peso?.v) || null);
+    const final = metaAgua({ pessoas: [{ id: pid, metas: { agua: info?.meta || null }, peso: { atual: info?.peso || null } }] }, pid, Number(peso?.v) || null);
+    const { results: bebidas } = final > DEGRAUS.de ? await d.prepare(`SELECT day, v FROM log WHERE kind = 'water' AND person = ? AND deleted = 0 AND day >= ?`).bind(pid, DEGRAUS.inicio).all() : { results: [] };
+    const metaMl = metaAguaNoDia(final, hoje, (x) => Number(bebidas.find((b) => b.day === x)?.v) || 0).ml;
     const aviso = avisoDeAgua({ hm, agora: quando, metaMl, bebido: Number(agua?.v) || 0, cfg, ultimoRegistro: agua?.updated || null, ultimoAviso: a.agua });
     if (!aviso) continue;
     a.agua = { at: quando }; // vale também quando está em pausa: não recalcula a cada minuto

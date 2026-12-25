@@ -1,6 +1,8 @@
 import { lerDia, sintomaDoFechamento } from "../public/js/diario.js";
-import { VEREDITOS, comidaXSintoma, custoDaLista, historicoTestes, lerAgendaPulse, listaDeCompras, metaDoDia, normalizarPlano, planoDoDia, semanas, tendenciaPeso, totais } from "../public/js/plan.js";
-import { cfgTratamento } from "../public/js/tratamento.js";
+import { VEREDITOS, comidaXSintoma, custoDaLista, feitoNoDia, historicoTestes, lerAgendaPulse, listaDeCompras, metaAgua, metaDoDia, normalizarPlano, planoDoDia, semanas, tendenciaPeso, totais } from "../public/js/plan.js";
+import { gastoReal, metaAguaNoDia } from "../public/js/metas.js";
+import { cfgTratamento, lerSintoma } from "../public/js/tratamento.js";
+import { avisosDoAprendizado } from "./aprendizado.js";
 import { STATUS_IDEIA, cleanStr, db, gravarChave, idAnalise, lerAnalises, lerChave, lerIdeias, lerItens, lerMeta, lerPlanoBruto, tzOf } from "./banco.js";
 import { REGRAS, exemploDoFormato } from "./mcp.js";
 import { publicar } from "./planos.js";
@@ -72,6 +74,42 @@ export function periodoDoContexto(hoje, { dias, de, ate } = {}) {
   return { desde, fim };
 }
 
+/** Listas registro a registro: um mês passa de 40 KB. Sem pedir, vem só o nome e quantos são; o dia já vem resumido em resumoPorDia. */
+const DETALHES = ["pesos", "feedbackDiario", "fechamentosSemanais", "diarioDeSintomas", "resultadosDeTestes", "respostasDasPerguntas", "refeicoesComidasEmParte", "refeicoesPuladas",
+  "trocasDeOpcao", "naoTreinou", "aguaMl", "dosesTomadas", "efeitosColaterais", "fechamentosDoDia", "analisesAnteriores", "agendaDeTreinoDoPulse", "aceitacaoCrianca", "custoDaDieta"];
+
+/** O contexto inteiro → o que vai para o Claude: resumo + só as listas pedidas em `detalhes` (["tudo"] = todas). */
+export function enxugar(tudo, detalhes) {
+  const quer = new Set(Array.isArray(detalhes) ? detalhes : []), erradas = [...quer].filter((x) => x !== "tudo" && !DETALHES.includes(x));
+  if (erradas.length) throw new Error(`detalhes desconhecidos: ${erradas.join(", ")}. Use ${DETALHES.join(", ")} ou tudo.`);
+  if (quer.has("tudo")) return tudo;
+  const out = {}, ha = {};
+  for (const [k, v] of Object.entries(tudo)) {
+    if (!DETALHES.includes(k) || quer.has(k)) { out[k] = v; continue; }
+    const n = Array.isArray(v) ? v.length : Object.values(v || {}).reduce((t, x) => t + (Array.isArray(x) ? x.length : 1), 0);
+    if (n) ha[k] = n;
+  }
+  if (!quer.has("pesos")) out.ultimosPesos = Object.fromEntries(Object.entries(tudo.pesos).map(([pid, l]) => [pid, l.slice(-6)]));
+  if (!quer.has("analisesAnteriores")) out.ultimasAnalises = Object.fromEntries(Object.entries(tudo.analisesAnteriores).filter(([, l]) => l.length).map(([pid, l]) => [pid, l.map(({ data, titulo }) => `${data} · ${titulo}`)]));
+  return { ...out, detalhesDisponiveis: ha, comoPedirDetalhes: 'Chame de novo com detalhes: ["nome", ...] (os nomes de detalhesDisponiveis, com quantos registros há) e, se puder, um período menor com de/ate. Peça só o que for usar; antes de escrever uma análise, leia analisesAnteriores.' };
+}
+
+/** Um objeto curto por dia com registro, só com o que aconteceu. `registros`: as linhas daquele dia e daquela pessoa. */
+function resumoDoDia(dia, { refs, feito, incompleto, feitas, marcadas }, registros, crianca) {
+  const de = (kind) => registros.filter((x) => x.kind === kind), partes = de("partial").map((x) => lerJsonSeguro(x.v)).filter((p) => p && typeof p === "object");
+  const f = de("day")[0] && lerDia(de("day")[0].v), sint = f && Object.fromEntries(Object.entries(f.sintomas).filter(([, n]) => n)), conta = (v) => de("aceite").filter((x) => x.v === v).length;
+  const o = {
+    dia, refeicoes: refs.length ? `${feitas} comidas, ${marcadas} marcadas de ${refs.length}` : null,
+    ...(crianca ? { comeuBem: conta("bem"), comeuPouco: conta("pouco"), recusou: conta("recusou") } : { kcal: feito.kcal, proteina: feito.proteina }),
+    faltaCaloriaDe: incompleto, foraDoPlano: partes.filter((p) => p.outra).map((p) => `${p.outra}${p.outraKcal ? ` (${Math.round(p.outraKcal)} kcal)` : ""}`), tirou: [...new Set(partes.filter((p) => !p.outra || p.tambem).flatMap((p) => p.fora || []))],
+    trocas: de("swap").filter((x) => Number(x.v)).length, aguaMl: Number(de("water")[0]?.v) || 0, naoTreinou: de("trained")[0]?.v === "0",
+    humor: f?.humor, energia: f?.energia, fome: f?.fome, bristol: f?.bristol, sintomas0a3: sint && Object.keys(sint).length ? sint : f?.perguntou ? "nenhum" : null, comentario: f?.texto,
+    sintomasAnotados: de("symptom").map((x) => lerSintoma(x.v).rotulo), efeitos: de("sideeffect").map((x) => lerJsonSeguro(x.v)?.texto), doses: de("dose").filter((x) => x.v === "1").length,
+    respostas: de("checkin").map((x) => `${x.k}: ${x.v}`),
+  };
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v && (!Array.isArray(v) || v.length)));
+}
+
 async function contextoFamilia(env, a = {}) {
   const hoje = localDate(Date.now(), tzOf(env));
   const { desde, fim } = periodoDoContexto(hoje, a);
@@ -122,7 +160,26 @@ async function contextoFamilia(env, a = {}) {
   }
   const pesos = {};
   for (const x of por("weight")) (pesos[x.person] ||= []).push([x.day, Number(x.v)]);
-  return {
+
+  // o dia de cada um, resumido: a média de calorias só vale junto da parte das refeições que foi marcada
+  const doDia = new Map(), resumoPorDia = {}, consumo = {}, paraGasto = {};
+  for (const x of r) { const k = `${x.day}|${x.person}`; if (!doDia.has(k)) doDia.set(k, []); doDia.get(k).push(x); }
+  for (const d of vividos) for (const p of plano?.pessoas || []) {
+    const refs = d.refeicoes[p.id] || [], ler = (kind, id) => valor.get(`${kind}|${d.data}|${p.id}|${id}`);
+    const c = feitoNoDia(refs, ler), marcadas = refs.filter((m) => respondidas.has(`${d.data}|${p.id}|${m.id}`)).length, feitas = refs.filter((m) => feitosEm.has(`${d.data}|${p.id}|${m.id}`)).length;
+    if (comRegistro.has(`${d.data}|${p.id}`)) (resumoPorDia[p.id] ||= []).push(resumoDoDia(d.data, { refs, ...c, feitas, marcadas }, doDia.get(`${d.data}|${p.id}`), p.crianca));
+    if (p.crianca || d.data >= hoje || !refs.length) continue; // hoje está pela metade
+    const s = (consumo[p.id] ||= { dias: 0, kcal: 0, proteina: 0, marcadas: 0, total: 0, incompletos: 0 });
+    s.dias++; s.kcal += c.feito.kcal; s.proteina += c.feito.proteina; s.marcadas += marcadas; s.total += refs.length; s.incompletos += c.incompleto.length ? 1 : 0;
+    (paraGasto[p.id] ||= []).push({ data: d.data, kcal: c.feito.kcal, bom: marcadas === refs.length && !c.incompleto.length && ler("checkin", "fuga") == null });
+  }
+  const mediaDeConsumo = Object.fromEntries(Object.entries(consumo).map(([pid, s]) => [pid, { kcalPorDia: Math.round(s.kcal / s.dias), proteinaPorDia: Math.round(s.proteina / s.dias),
+    refeicoesMarcadas: `${Math.round((s.marcadas / s.total) * 100)}%`, dias: s.dias, diasComCaloriaFaltando: s.incompletos }]));
+  const aguaDe = Object.fromEntries((plano?.pessoas || []).filter((p) => !p.crianca).map((p) => {
+    const m = metaAguaNoDia(metaAgua(plano, p.id, pesos[p.id]?.at(-1)?.[1]), hoje, (d) => Number(valor.get(`water|${d}|${p.id}|`)) || 0);
+    return [p.id, { metaDeHojeMl: m.ml, metaFinalMl: m.final }];
+  }));
+  return enxugar({
     hoje, periodoAnalisado: { de: desde, ate: fim },
     planoAtual: info && plano ? { id: info.id, titulo: plano.titulo, de: plano.inicio, ate: plano.fim, publicadoPor: info.by || "",
       pessoas: plano.pessoas.map((p) => ({ id: p.id, nome: p.nome, resumo: p.resumo, metas: p.metas, restricoes: p.restricoes, alergias: p.alergias, suplementos: p.suplementos })) } : null,
@@ -160,13 +217,34 @@ async function contextoFamilia(env, a = {}) {
     comidaXSintoma: Object.fromEntries((plano?.pessoas || []).map((p) => [p.id, comidaXSintoma({ dias: vividos }, p.id, (k, dia, id) => valor.get(`${k}|${dia}|${p.id}|${id}`) ?? null,
       [...por("symptom").filter((x) => x.person === p.id).map((x) => ({ day: x.day, ...lerJsonSeguro(x.v) })),
         ...por("day").filter((x) => x.person === p.id).map((x) => sintomaDoFechamento(x.day, x.v)).filter(Boolean)], hoje, por("day").filter((x) => x.person === p.id && lerDia(x.v).perguntou).map((x) => x.day))])),
-    adesao,
+    adesao, mediaDeConsumo, metaDeAgua: aguaDe, resumoPorDia,
+    // sempre as últimas 4 semanas: um período menor não tem dias para a conta
+    gastoRealDeCalorias: desde <= addDays(hoje, -28) && fim === hoje ? Object.fromEntries(Object.entries(paraGasto).filter(([pid]) => pesos[pid]).map(([pid, l]) => [pid, gastoReal(l, pesos[pid], hoje)])) : "peça com dias: 28 ou mais, sem ate",
+    comoLerConsumo: "mediaDeConsumo: média por dia do que foi marcado, sem contar hoje. Refeição sem marcar soma 0: com menos de ~90% das refeições marcadas, a média é um piso, não o consumo de verdade. Diga sempre as duas juntas (\"2.100 kcal, com 80% das refeições marcadas\").",
+    comoLerGasto: "gastoRealDeCalorias: média do que a pessoa comeu menos o que o peso mudou em 4 semanas (margem em kcal). pronto=false: ainda não há registro bom o bastante; não estime o gasto por conta própria com esses dados.",
+    comoLerAgua: "metaDeAgua: a meta do plano (metaFinalMl) é alcançada em degraus. Começa em 2.250 ml e sobe 250 ml quando a pessoa bate a meta em 5 de 7 dias. Cobre a metaDeHojeMl, não a final.",
     comoLerAdesao: "percentual = refeições marcadas ÷ planejadas no período. percentualNosDiasComRegistro conta só os dias em que a pessoa anotou algo: a diferença entre os dois é app esquecido, não dieta furada. marcadasEmLote (3+ em 2 min: o 'comi o resto' das 21h30 ou a trava) e marcadasDepoisDoDia são marcações de memória: valem menos que as feitas na hora.",
     comoLerPeso: "tendenciaDePeso: média das pesagens dos últimos 7 dias e inclinação das últimas 6 semanas (null = poucas pesagens). Decida calorias pela tendência, nunca pela diferença entre duas pesagens.",
     comoLerItensTirados: "itensTirados: vezes em que a pessoa comeu a refeição sem o item ('tirou') e vezes em que ele veio numa refeição que ela comeu ('de'). Tirado em um terço das vezes ou mais: não repita no próximo plano; troque por outro que cumpra o mesmo papel ou refaça a conta sem ele, e diga ao Rafael o que saiu.",
     comoLerFugas: "respostasDasPerguntas com pergunta 'fuga': a pessoa fechou o dia de uma vez e contou por alto o que comeu fora do plano ou por que não comeu. As refeições desligadas entram como puladas; a caloria do que foi comido no lugar não é conhecida, então não trate esse dia como déficit.",
     comoLerSintomas: "fechamentosDoDia: cada sintoma vai de 0 a 3 (soma até 15) e o Bristol de 1 a 7. perguntou=false quer dizer que o app não perguntou naquele dia: não leia como 'sem sintomas'. Ao pedir registro, use essas escalas.",
-  };
+  }, a.detalhes);
+}
+
+/** O que a família já mostrou nos últimos 60 dias, conferido contra o plano novo (só avisa: quem decide é o Rafael). */
+async function aprendizado(env, plano) {
+  const hoje = localDate(Date.now(), tzOf(env)), c = await contextoFamilia(env, { dias: 60, detalhes: ["aceitacaoCrianca"] });
+  // a refeição que a criança recusou, pelo nome do prato do dia
+  const { historico } = await planoVigente(env, hoje), dias = new Map(), recusados = [];
+  for (const id of new Set(historico.filter((h) => h.kind === "v2").slice(0, 6).map((h) => h.id))) {
+    const p = await lerPlanoBruto(env, id).then((b) => b && normalizarPlano(b).plano).catch(() => null);
+    for (const d of p?.dias || []) if (!dias.has(d.data)) dias.set(d.data, d);
+  }
+  for (const x of c.aceitacaoCrianca || []) if (x.comeu === "recusou") {
+    const m = dias.get(x.dia)?.refeicoes[x.pessoa]?.find((y) => y.id === x.refeicao);
+    if (m?.titulo) recusados.push({ pessoa: x.pessoa, titulo: m.titulo });
+  }
+  return avisosDoAprendizado(plano, c.itensTirados, recusados);
 }
 
 function resumoDoPlano(plano, avisos) {
@@ -188,8 +266,9 @@ export function ferramentasMcp(env, ctx) {
   };
   return [
     { name: "contexto_da_familia", title: "Contexto da família",
-      description: "Plano atual (pessoas e metas), pesos, feedback diário e semanal, diário de sintomas, resultados de testes (e o resumo por alimento de todos os meses), alimentos que mais aparecem nos dias com sintoma (comidaXSintoma: padrão, não prova), água, aceitação da criança (comeu bem/pouco/recusou), refeições comidas em parte (outra = comeu no lugar; com tambem=true, comeu além da refeição; faltaKcal = comidas que ficaram fora da conta: leia outraKcal como 'pelo menos'), trocas de opção e adesão. Use antes de montar o plano novo.",
-      inputSchema: { type: "object", properties: { dias: { type: "integer", description: "Quantos dias para trás analisar (padrão 45)." },
+      description: "Plano atual (pessoas e metas), um resumo por dia e por pessoa (resumoPorDia), média de consumo com a parte das refeições marcada, adesão, peso, gasto real, meta de água, tratamentos, testes por alimento, itens que a pessoa sempre tira e alimentos que mais aparecem nos dias com sintoma (comidaXSintoma: padrão, não prova). As listas registro a registro só vêm se pedidas em detalhes; em refeicoesComidasEmParte, outra = comeu no lugar, com tambem=true comeu além da refeição, e faltaKcal = comidas fora da conta (leia outraKcal como 'pelo menos'). Use antes de montar o plano novo.",
+      inputSchema: { type: "object", properties: { detalhes: { type: "array", items: { type: "string", enum: [...DETALHES, "tudo"] }, description: "Listas completas a trazer junto do resumo. Peça só o que for usar." },
+         dias: { type: "integer", description: "Quantos dias para trás analisar (padrão 45)." },
         de: { type: "string", description: "Início do período (AAAA-MM-DD), para analisar uma semana ou mês fechado; usa no lugar de dias." },
         ate: { type: "string", description: "Fim do período (AAAA-MM-DD); padrão hoje." } } },
       annotations: leitura, run: (a) => contextoFamilia(env, a) },
@@ -252,7 +331,7 @@ ${JSON.stringify(exemploDoFormato())}` },
         const { plano, erros, avisos } = normalizarPlano(bruto);
         if (erros.length) throw new Error(`O plano tem erros:
 - ${erros.join("\n- ")}`);
-        if (a.so_validar !== false) return { valido: true, ...resumoDoPlano(plano, avisos) };
+        if (a.so_validar !== false) return { valido: true, ...resumoDoPlano(plano, [...avisos, ...(await aprendizado(env, plano))]) };
         const { status, resposta } = await publicar(env, ctx, bruto, "", "Claude");
         if (status !== 200) throw new Error(resposta.error + (resposta.erros ? `:
 - ${resposta.erros.join("\n- ")}` : ""));

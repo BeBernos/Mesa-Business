@@ -24,17 +24,18 @@ const CHECK = `<span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" f
 /** Valor animado: `chave` identifica o mesmo elemento entre um desenho e outro. */
 const anim = (chave, p) => `data-anim="${esc(chave)}" data-v="${p.toFixed(4)}"`;
 
-/** Dois anéis (kcal por fora, proteína por dentro) com o número sempre no centro. */
-export function aneis({ kcal, metaKcal, prot, metaProt, carbo, metaCarbo, gord, metaGord, chave = "hoje", rotulo = "" }) {
+/** O painel numa linha só: anéis (kcal por fora, proteína por dentro…), o número grande com os macros e, em `agua`, a garrafa. */
+export function aneis({ kcal, metaKcal, prot, metaProt, carbo, metaCarbo, gord, metaGord, chave = "hoje", rotulo = "", agua = "" }) {
   // de fora para dentro: kcal, proteína e, quando o plano tem a meta, carbo e gordura (mesmas cores das linhas de macros)
   const l = [["k", kcal, metaKcal, "#FF6B3D", "#FF9D5C", "kcal"], ["p", prot, metaProt, "#F0506E", "#FF7AC6", "g de proteína"],
     ["c", carbo, metaCarbo, "#F59F00", "#FFC94D", "g de carbo"], ["f", gord, metaGord, "#9775FA", "#C4B0FF", "g de gordura"]].filter((x, i) => i < 2 || x[2]);
   const raio = (i) => (l.length > 2 ? 90 - i * 13 : 90 - i * 20);
-  return `<div class="rings ${l.length > 2 ? "quatro" : ""}" role="img" aria-label="${l.map(([, v, m, , , u]) => `${fmt(v)} de ${fmt(m)} ${u}`).join(", ")}">
+  return `<div class="painel"><div class="rings ${l.length > 2 ? "quatro" : ""}" role="img" aria-label="${l.map(([, v, m, , , u]) => `${fmt(v)} de ${fmt(m)} ${u}`).join(", ")}">
     <svg viewBox="0 0 200 200" aria-hidden="true"><defs>${l.map(([k, , , a, b]) => `<linearGradient id="g-${k}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join("")}</defs>
       ${l.map(([k, v, m], i) => `<circle class="tr" cx="100" cy="100" r="${raio(i)}"/><circle cx="100" cy="100" r="${raio(i)}" stroke="url(#g-${k})" pathLength="100" ${anim(`${chave}:${k}`, pct(v, m))}/>`).join("")}
-    </svg>
-    <div class="center"><div class="big num gtext" data-pop="${esc(chave)}:kcal">${fmt(kcal)}</div><small>${rotulo || `de ${fmt(metaKcal)} kcal`}</small></div></div>`;
+    </svg></div>
+    <div class="lidos"><div><b class="big num gtext" data-pop="${esc(chave)}:kcal">${fmt(kcal)}</b> <small>${rotulo || `de ${fmt(metaKcal)} kcal`}</small></div>
+      ${macros({ feito: { proteina: prot, carbo, gordura: gord }, meta: { proteina: metaProt, carbo: metaCarbo, gordura: metaGord }, chave })}</div>${agua}</div>`;
 }
 
 const ONDA = `<svg viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M0 7 Q25 0 50 7 T100 7 T150 7 T200 7 V14 H0Z"/></svg><svg class="b" viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M0 7 Q25 14 50 7 T100 7 T150 7 T200 7 V14 H0Z"/></svg>`;

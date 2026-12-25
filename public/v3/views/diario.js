@@ -5,7 +5,7 @@ import { log, api, LS } from "../../js/sync.js";
 import { md } from "../../js/ui.js";
 import { lerDia, notaSintomasDia, mediasPorSemana, piorouTresSemanas, segundaDe, semanaParaFechar, periodosDeAnalise, pedidoDeAnalise, linkClaude, podeComecarTeste, HUMORES, FOMES } from "../../js/diario.js";
 import { SINTOMAS, lerSintoma, diaDoTratamento } from "../../js/tratamento.js";
-import { metaAgua, somaDias, difDias, diaSemana, DIAS_SEMANA } from "../../js/plan.js";
+import { somaDias, difDias, diaSemana, DIAS_SEMANA } from "../../js/plan.js";
 import { esc, icon, fmt, litros, topo, abrirFolha, fecharFolha, folhaAberta, toast } from "../ui.js";
 import { tratamentoDe, tratamentoAtivo } from "./mais.js";
 import { secoesSaude } from "./saude.js";
