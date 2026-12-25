@@ -18,6 +18,7 @@ function memoryKV() {
     async get(k, type) { const v = m.get(k); return v === undefined ? null : type === "json" ? JSON.parse(v) : v; },
     async put(k, v) { m.set(k, v); },
     async delete(k) { m.delete(k); },
+    async list({ prefix }) { return { keys: [...m.keys()].filter((k) => k.startsWith(prefix)).sort().map((name) => ({ name })) }; },
   };
 }
 
@@ -1341,4 +1342,65 @@ test("tendência do peso: média de 7 dias e kg por semana; com poucas pesagens 
   assert.equal(tendenciaPeso([["2026-12-20", 80], ["2026-12-21", 79]]).porSemana, null);
   assert.equal(tendenciaPeso([["2026-12-20", 80], ["2026-12-21", 79], ["2026-12-22", 79]]).porSemana, null, "três dias seguidos não são tendência");
   assert.equal(tendenciaPeso([]), null);
+});
+
+test("cópia semanal: às 4h, uma por semana, guarda 12, sem segredos; restaurar devolve o que se perdeu", async () => {
+  const { sqlDaCopia } = await import("../scripts/restaurar-copia.mjs");
+  const { env, call, cron } = setup();
+  await call("POST", "/api/login", { password: "senha-forte-teste" });
+  assert.deepEqual((await call("GET", "/api/copia")).body, { ultima: null });
+  const op = (day, v) => ({ kind: "weight", day, person: "rafael", k: "", v });
+  await call("POST", "/api/log", { ops: [op("2026-12-01", "80 d'água"), op("2026-12-02", "79")] });
+  await call("GET", "/api/mcp"); // cria o segredo do conector
+  const planoGrande = "🥚'" + "x".repeat(19_998) + "🥚" + "y".repeat(150_000);
+  await env.DB.prepare(`INSERT INTO chaves (k, v) VALUES ('plan:p1', ?), ('pk:abc', '{}'), ('meta', ?)`).bind(planoGrande, JSON.stringify({ history: [{ id: "p1" }, { id: "antigo" }] })).run();
+  await env.KV.put("plan:antigo", "plano que ficou no KV");
+  const copias = () => [...env.KV.m.keys()].filter((k) => k.startsWith("copia:"));
+  const as4 = (dia) => localToEpoch(dia, "04:00", TZ);
+
+  await cron(localToEpoch("2026-12-26", "03:59", TZ));
+  assert.deepEqual(copias(), [], "só às 4h");
+  await cron(as4("2026-12-26")); // sem nenhum celular com notificação, a cópia sai do mesmo jeito
+  await cron(as4("2026-12-27"));
+  assert.deepEqual(copias(), ["copia:2026-12-26"], "uma por semana");
+  const { ultima } = (await call("GET", "/api/copia")).body;
+  assert.equal(ultima.dia, "2026-12-26");
+  assert.equal(ultima.registros, 2);
+
+  const copia = JSON.parse(env.KV.m.get("copia:2026-12-26"));
+  const chaves = copia.chaves.map((c) => c.k);
+  assert.ok(chaves.includes("plan:p1") && chaves.includes("plan:antigo") && chaves.includes("meta"));
+  assert.ok(!chaves.some((k) => k === "mcp_token" || k.startsWith("pk:")), "sem segredos");
+  const baixado = (await call("GET", "/api/copia/baixar")).body;
+  assert.deepEqual([baixado.log, baixado.chaves], [copia.log, copia.chaves], "o botão baixa o mesmo conteúdo");
+
+  // estrago: uma linha apagada, outra mudada, plano sumido; e uma anotação mais nova que a cópia
+  await env.DB.prepare(`DELETE FROM log WHERE day = '2026-12-01'`).run();
+  await call("POST", "/api/log", { ops: [op("2026-12-02", "999"), op("2026-12-28", "78")] });
+  await env.DB.prepare(`DELETE FROM chaves WHERE k = 'plan:p1'`).run();
+  await env.DB.prepare(`UPDATE chaves SET v = '{"history":[]}' WHERE k = 'meta'`).run();
+  const antes = Date.now() + 1000;
+  const comandos = sqlDaCopia(copia, antes).trim().split(/;\n/);
+  assert.ok(comandos.every((c) => Buffer.byteLength(c) < 100_000), "limite do D1 por comando");
+  for (const c of comandos) await env.DB.prepare(c.replace(/;$/, "")).run();
+  const { results } = await env.DB.prepare(`SELECT day, v, updated FROM log ORDER BY day`).all();
+  assert.deepEqual(results.map((r) => [r.day, r.v]), [["2026-12-01", "80 d'água"], ["2026-12-02", "79"], ["2026-12-28", "78"]]);
+  assert.ok(results.slice(0, 2).every((r) => r.updated >= antes), "os celulares puxam o que voltou");
+  const v = async (k) => (await env.DB.prepare(`SELECT v FROM chaves WHERE k = ?`).bind(k).first())?.v;
+  assert.equal(await v("plan:p1"), planoGrande);
+  assert.equal(await v("meta"), '{"history":[]}', "não passa por cima do que existe");
+  assert.equal(await v("restaurando"), undefined);
+  assert.throws(() => sqlDaCopia({ formato: "outro" }), /não é uma cópia/);
+
+  for (let i = 1; i <= 13; i++) await cron(as4(addDays("2026-12-26", 7 * i)));
+  assert.equal(copias().length, 12);
+  assert.ok(!copias().includes("copia:2026-12-26") && copias().includes(`copia:${addDays("2026-12-26", 91)}`), "sai a mais velha");
+});
+
+test("cópia dos dados: celular bloqueado ou sem senha não baixa", async () => {
+  const { call, jar } = setup();
+  assert.equal((await call("GET", "/api/copia/baixar")).status, 401);
+  await call("POST", "/api/login", { password: "senha-forte-teste" });
+  jar.delete("pf_sess");
+  assert.equal((await call("GET", "/api/copia/baixar")).status, 423);
 });

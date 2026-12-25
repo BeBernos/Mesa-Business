@@ -18,6 +18,8 @@ family's own AI assistant can read or change anything**, with no third-party ser
 | Push service reading messages | Web Push payloads are encrypted end to end (RFC 8291, `aes128gcm`) with VAPID authentication. |
 | One family member seeing another's health notes | Treatments, reintroduction tests, notes and alerts carry an owner; shared texts from the plan are filtered per person before they reach a screen. |
 | A family member replaces the plan by accident | When a phone is marked as the one that updates the plan, the API refuses to publish, restore or delete plans from the others (`403`). This guards against mistakes, not against someone who already has the password. |
+| Data lost by a bug or a mistake | A weekly copy goes from D1 to KV and the last 12 are kept (D1 alone only goes back 7 days on the free plan). The copy leaves out the connector secret and the passkeys. It lives in the same Cloudflare account, so losing the account is covered only by a file downloaded from the app. |
+| The downloaded data file leaks | It holds the whole family's health notes in plain JSON. The download needs an unlocked session, is never cached, and the app warns to keep the file somewhere private. |
 | Other apps of the suite | Pulse and Cesta reach Mesa only through private service bindings (no public route); each method accepts a fixed set of record kinds and validated fields. |
 
 ## Data minimisation
@@ -50,6 +52,10 @@ de IA da própria família leem ou mudam algo**, sem serviços de terceiros no m
   leva, como a maionese no caso do ovo) aparece no prato da pessoa; o que só costuma levar vira aviso. É uma rede a mais, pela lista de nomes: não substitui conferir o rótulo.
 - **Plano trocado sem querer:** com um celular marcado como o que atualiza o plano, os outros não publicam, voltam nem apagam
   planos (`403`). Protege contra engano, não contra quem já tem a senha.
+- **Dados perdidos por erro:** uma cópia semanal vai do D1 para o KV e ficam as 12 últimas, sem o segredo do conector nem as
+  passkeys. Ela mora na mesma conta da Cloudflare: contra a perda da conta, só o arquivo baixado pelo app protege.
+- **Arquivo baixado:** traz as anotações de saúde da família toda em JSON aberto. Só baixa com o app desbloqueado, não fica em
+  cache, e o app avisa para guardar num lugar só seu.
 - **Notificações:** criptografia de ponta a ponta (RFC 8291) com VAPID.
 - **Apps do conjunto:** Pulse e Cesta só chegam à Mesa por ligações privadas entre Workers, com tipos e campos conferidos;
   a Cesta recebe só a lista de compras e devolve só preços.

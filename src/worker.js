@@ -3,6 +3,7 @@ import { cfgTratamento } from "../public/js/tratamento.js";
 import { cfgAgua } from "./agua.js";
 import { lerAvisos, tick } from "./avisos.js";
 import { cleanStr, db, getJSON, gravarChave, gravarItem, idAnalise, lerAnalises, lerChave, lerIdeias, lerItem, lerItens, lerMeta, lerPlanoBruto, tzOf } from "./banco.js";
+import { copiaDaSemana, montarCopia, ultimaCopia } from "./copia.js";
 import { ferramentasMcp, planoVigente, tokenMcp } from "./conector.js";
 import { responderMcp } from "./mcp.js";
 import { deletePlan, publicar } from "./planos.js";
@@ -368,6 +369,12 @@ async function rotas(req, env, ctx, url, n) {
     return new Response(raw, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "private, max-age=31536000, immutable" } });
   }
 
+  if (path === "/api/copia" && method === "GET") return json({ ultima: await ultimaCopia(env) });
+  if (path === "/api/copia/baixar" && method === "GET") {
+    const { dia, texto } = await montarCopia(env, Date.now());
+    return new Response(texto, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "content-disposition": `attachment; filename="mesa-dados-${dia}.json"` } });
+  }
+
   if (path === "/api/devices" && method === "GET") {
     const [devs, envios] = await Promise.all([lerItens(env, "dev:"), lerItens(env, "envio:")]);
     return json(Object.values(devs).map((d) => ({ id: d.id, name: d.name, persons: d.persons, hasPush: !!d.sub, lastSeen: d.lastSeen, envio: envios[d.id] || null })));
@@ -438,6 +445,7 @@ export default {
   },
 
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(tick(env, controller.scheduledTime));
+    // a cópia só começa depois dos avisos: se ela falhar, nenhum lembrete se perde
+    ctx.waitUntil(tick(env, controller.scheduledTime).finally(() => copiaDaSemana(env, controller.scheduledTime)).catch((e) => console.error("cron:", e)));
   },
 };

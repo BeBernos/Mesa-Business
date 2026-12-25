@@ -62,6 +62,18 @@ export const outrosTrocam = () => { const q = S.meta?.quemAtualiza || []; return
 export const aparelhosDaFamilia = () => api("/api/devices");
 export const enderecoClaude = async (novo = false) => (await api("/api/mcp", novo ? { method: "POST" } : {})).url;
 
+/** Baixa a cópia dos dados da família. No iPhone abre o menu Compartilhar (de lá, "Salvar em Arquivos"); nos outros, vai para os downloads. */
+export async function baixarDados() {
+  const dados = await api("/api/copia/baixar"), nome = `mesa-dados-${dados.dia}.json`;
+  const arq = new File([JSON.stringify(dados)], nome, { type: "application/json" });
+  if (ehIphone() && navigator.canShare?.({ files: [arq] })) {
+    try { return await navigator.share({ files: [arq] }); } catch (e) { if (e.name === "AbortError") return; } // recusado por demora: baixa
+  }
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(arq), download: nome });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
 /** Sai deste celular: apaga o aparelho, a inscrição de push, a sessão e o que está guardado aqui. */
 export async function sair() {
   try { await api(`/api/devices/${S.deviceId}`, { method: "DELETE" }); } catch (e) {}

@@ -25,7 +25,7 @@ phones, one kitchen. **Mesa 3.0** (November 2026) rebuilt the whole interface ar
 with the passkey asked on tap, four macro rings and a stricter rule: what belongs to one person stays on that person's screen.
 
 **At a glance:** 40+ releases · used daily since Oct 2026 · 3 people on different plans · 0 runtime dependencies ·
-68 Worker and engine tests + a 127-check end-to-end run on every pull request
+84 Worker and engine tests + a 147-check end-to-end run on every pull request
 
 > The live demo runs with a **fictitious family** (Rafael, Marina and Theo) and a plan that always moves with today's
 > date. Everything happens in your browser — the server API is simulated and nothing is sent anywhere.
@@ -96,8 +96,9 @@ scheduler, push sender and MCP server at once, and the **family's own Claude**, 
   minute: meal reminders from a compact schedule, water nudges, the day's questions. Web Push is implemented from scratch
   (VAPID ES256 + RFC 8291).
 - **Data** — D1 holds the shared log (`kind · day · person · k · v`, last write wins), the plans, and one row per device,
-  push subscription and passkey, so two phones never overwrite each other; KV holds the compact reminder schedule and the
-  push keys.
+  push subscription and passkey, so two phones never overwrite each other; KV holds the compact reminder schedule, the
+  push keys and a weekly copy of the family's data (the last 12), which `scripts/restaurar-copia.mjs` turns back into SQL.
+  "Download my data" in Settings gives the same file on demand.
 - **Integrations** — the training app (Pulse) and the grocery app (Cesta) call Mesa's `Ponte` entrypoint over private
   service bindings: weight, workouts and cardio come in; the shopping list goes out and prices come back.
 
@@ -134,7 +135,7 @@ framed only by the companion training app, and the MCP endpoint lives behind a r
   that decrypts real payloads.
 - **One engine, two runtimes** — the plan module runs in the browser and in the Worker, so the server can answer "what's
   for lunch?" for the AI and the cron.
-- **Tested like a product** — 68 Worker and engine tests on Node's built-in runner (in-memory KV, D1 on `node:sqlite`)
+- **Tested like a product** — 84 Worker and engine tests on Node's built-in runner (in-memory KV, D1 on `node:sqlite`)
   and a Playwright run with 127 checks: passkeys through a virtual authenticator, offline, gestures, large-font
   layout, the child view, desktop. All of it on every pull request, with screenshots kept as artifacts.
 - **Images from the product itself** — the screens and diagrams in this README are recorded from the live demo by a

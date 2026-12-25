@@ -26,7 +26,7 @@ escura, a "Órbita", com uma entrada nova em que a digital é pedida no toque, q
 firme: o que é de uma pessoa fica só na tela dessa pessoa.
 
 **Em números:** mais de 40 versões · uso diário desde out/2026 · 3 pessoas com planos diferentes · 0 dependências ·
-68 testes do Worker e do motor + uma bateria de ponta a ponta com 127 checagens em todo PR
+84 testes do Worker e do motor + uma bateria de ponta a ponta com 147 checagens em todo PR
 
 > A demonstração ao vivo usa uma **família fictícia** (Rafael, Marina e Theo) e um plano que sempre acompanha a data de
 > hoje. Tudo acontece no seu navegador — a API do servidor é simulada e nada é enviado.
@@ -100,7 +100,8 @@ módulo só — [`public/js/plan.js`](public/js/plan.js) — entende o plano, e 
   implementado do zero (VAPID ES256 + RFC 8291).
 - **Dados** — o D1 guarda o registro compartilhado (`kind · day · person · k · v`, vale a última gravação), os planos e
   uma linha por aparelho, inscrição e passkey, para dois celulares nunca apagarem um ao outro; o KV guarda a agenda compacta
-  dos avisos e as chaves do push.
+  dos avisos, as chaves do push e uma cópia semanal dos dados da família (as 12 últimas), que o
+  `scripts/restaurar-copia.mjs` transforma de volta em SQL. "Baixar meus dados", nos Ajustes, gera o mesmo arquivo na hora.
 - **Integrações** — o app de treino (Pulse) e o de mercado (Cesta) chamam a entrada `Ponte` da Mesa por ligações privadas
   entre Workers: peso, treinos e cardio chegam; a lista de compras vai e os preços voltam.
 
@@ -137,8 +138,8 @@ segredo que dá para trocar. Detalhes em [SECURITY.md](SECURITY.md).
   celular falso que decifra mensagens reais.
 - **Um motor, dois ambientes** — o módulo do plano roda no navegador e no Worker, então o servidor responde "o que tem no
   almoço?" para a IA e para o cron.
-- **Testada como produto** — 68 testes do Worker e do motor no test runner do Node (KV em memória, D1 sobre
-  `node:sqlite`) e uma bateria com Playwright de 127 checagens: passkey com autenticador virtual, offline,
+- **Testada como produto** — 84 testes do Worker e do motor no test runner do Node (KV em memória, D1 sobre
+  `node:sqlite`) e uma bateria com Playwright de 147 checagens: passkey com autenticador virtual, offline,
   gestos, fonte grande, visão da criança, computador. Tudo em todo PR, com os prints guardados como artefato.
 - **Imagens tiradas do próprio produto** — as telas e os diagramas deste README são gravados da demonstração por um
   workflow do GitHub Actions ([`scripts/gravar-imagens.mjs`](scripts/gravar-imagens.mjs)).

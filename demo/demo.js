@@ -106,6 +106,8 @@ async function api(path, init = {}) {
     if (m === "POST") { const x = { id: `i${Date.now()}`, data: hoje(), pessoa: body.pessoa || "", aparelho: body.aparelho || "", tipo: body.tipo === "problema" ? "problema" : "ideia", texto: String(body.texto || "").slice(0, 1000), status: "nova" }; LS.set("demo_ideias", [x, ...l]); return json(x); }
     return json(l);
   }
+  if (p === "/copia") return json({ ultima: { dia: dia(-3) } });
+  if (p === "/copia/baixar") return json({ formato: "mesa-copia/1", dia: hoje(), log: await registro(), chaves: [{ k: "plan:demo", v: JSON.stringify(await plano()) }] });
   if (p === "/mcp") return json({ url: `${location.origin}${base}mcp/endereco-de-demonstracao` });
   if (p === "/vapid" || p.startsWith("/passkey")) return json({ error: "Indisponível na demonstração" }, 400);
   if (p.startsWith("/plan")) return json({ error: "Na demonstração o plano não muda. No app real, o Claude publica pelo conector." }, 400);

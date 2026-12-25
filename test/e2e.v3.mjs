@@ -453,10 +453,10 @@ const diasAtras = (n) => new Date(Date.now() - n * 864e5).toLocaleDateString("en
 await p.evaluate(async (inicio) => { const t = await fetch("/api/tratamento/rafael").then((r) => r.json()); await fetch("/api/tratamento/rafael", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...t, inicio }) }); }, diasAtras(26));
 await p.reload();
 await p.waitForSelector("[data-act=trat-parar]");
-await p.click("[data-act=trat-parar]");
+const gravouTrat = () => p.waitForResponse((r) => r.request().method() === "PUT" && r.url().includes("/api/tratamento/")); // a máquina do CI às vezes demora 1 s
+await Promise.all([gravouTrat(), p.click("[data-act=trat-parar]")]);
 await pausa(400);
-await p.click("[data-act=trat-estender]");
-await pausa(400);
+await Promise.all([gravouTrat(), p.click("[data-act=trat-estender]")]);
 const trat2 = await p.evaluate(() => fetch("/api/tratamento/rafael").then((r) => r.json()));
 ok(trat2.fim == null && trat2.dias === 42, "estender depois de 'parar no fim' desfaz o fim e soma 2 semanas");
 // o + só aparece no dia de hoje (anotar no dia certo)
@@ -735,6 +735,12 @@ if (real) {
   await p.click("[data-act=aj-digital-ativar]");
   await p.waitForSelector("[data-act=aj-digital-remover]");
   ok(true, "digital cadastrada (autenticador virtual)");
+  // cópia dos dados: o arquivo baixado traz o plano e o que foi anotado
+  await p.waitForSelector("text=A primeira sai de madrugada");
+  const [arquivo] = await Promise.all([p.waitForEvent("download"), p.click("[data-act=aj-baixar]")]);
+  const copia = JSON.parse(readFileSync(await arquivo.path(), "utf8"));
+  ok(arquivo.suggestedFilename() === `mesa-dados-${copia.dia}.json` && copia.chaves.some((c) => c.k.startsWith("plan:")) && copia.log.length > 0, "Baixar meus dados: arquivo com o plano e as anotações");
+  await shot("v3-95b-copia");
   const travar = async () => { await ctx.clearCookies({ name: "pf_sess" }); await p.evaluate(() => localStorage.setItem("app_ativo", "0")); await p.reload(); };
   const passkey = await p.evaluate(() => localStorage.getItem("app_passkey"));
   await p.evaluate(() => localStorage.removeItem("app_passkey"));
