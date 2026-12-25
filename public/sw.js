@@ -1,5 +1,5 @@
 // Service worker: offline, notificações e "compartilhar arquivo com o app".
-const VERSION = "v48";
+const VERSION = "v49";
 const SHELL = `pf-shell-${VERSION}`;
 const PLANS = "pf-plans";
 const API = "pf-api";

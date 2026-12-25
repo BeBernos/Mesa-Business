@@ -2,5 +2,9 @@ node_modules/
 .wrangler/
 .dev.vars
 *.log
+# copies of the family data (health): never in Git
+mesa-dados-*.json
+copia*.json
+restaurar.sql
 _site/
 _imagens/

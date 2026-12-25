@@ -3,6 +3,13 @@
 
 export const NOVIDADES = [
   {
+    versao: "3.1.1", data: "2026-12-25", titulo: "Os dados da família com cópia guardada",
+    itens: [
+      "**Cópia toda semana:** de madrugada, a Mesa guarda uma cópia de tudo (planos, refeições, água, peso, sintomas e análises) e mantém as 12 últimas. Antes, só dava para voltar 7 dias.",
+      "**Baixar meus dados** (Ajustes → Segurança): um arquivo com tudo, para guardar fora da Mesa. Tem dados de saúde, então guarde num lugar só seu.",
+    ],
+  },
+  {
     versao: "3.1.0", data: "2026-12-25", titulo: "A Hoje mais curta, a água em degraus e o gasto de verdade",
     itens: [
       "**Hoje mais curta:** anéis, calorias, macros e água agora ficam numa linha só. O que o plano diz do dia vem num cartão só, sem repetir, e as regras do plano ficam recolhidas.",

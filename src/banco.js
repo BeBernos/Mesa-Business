@@ -4,6 +4,7 @@
 //   plan:<id>     só os planos antigos (os novos ficam no D1)
 //   sched:<id>    agenda extraída daquele plano
 //   sched         agenda consolidada (planos mais novos sobrescrevem datas de mais antigos)
+//   copia:<dia>   cópia semanal dos dados, as 12 últimas (src/copia.js)
 //   vapid         par de chaves do Web Push (gerado sozinho na primeira vez)
 // No D1, tabela "chaves": mcp_token (segredo da URL do conector), rascunho (plano que o Claude está montando) e uma linha
 // por item, para dois celulares gravarem ao mesmo tempo sem um apagar o outro:

@@ -8,10 +8,12 @@ import { icon, esc, litros, topo, abrirFolha, fecharFolha, toast } from "../ui.j
 import { DEGRAUS } from "../../js/metas.js";
 import { VERSAO, NOVIDADES, novasDesde } from "../../js/views/novidades.js";
 import { LS, api, log } from "../../js/sync.js";
-import { putDevice, permissao, ehIphone, ativarPush, proximosAvisos, testarAviso, aparelhosDaFamilia, outrosTrocam, enderecoClaude, sair, PRESETS } from "../../js/aparelho.js";
+import { putDevice, permissao, ehIphone, ativarPush, proximosAvisos, testarAviso, aparelhosDaFamilia, outrosTrocam, enderecoClaude, baixarDados, sair, PRESETS } from "../../js/aparelho.js";
 import { temDigital, digitalDisponivel, cadastrarDigital, removerDigital } from "../../js/views/bloqueio.js";
 
 let secao = null; // null = menu
+let copia = null; // última cópia semanal: null = não pediu, undefined = sem resposta, false = ainda não houve
+const copiaTxt = () => `A Mesa copia tudo uma vez por semana e guarda as 12 últimas. ${copia ? `Última: ${ddmm(copia.dia)}.` : copia === false ? "A primeira sai de madrugada." : ""}`;
 const pessoas = () => S.plano?.pessoas || [];
 const nomeP = (id) => pessoas().find((x) => x.id === id)?.nome || id;
 const cor = (id) => (["rafael", "marina", "theo"].includes(id) ? `var(--${id})` : "var(--ac)");
@@ -209,12 +211,15 @@ const PAGINAS = {
     <div class="rows"><a class="row" href="https://pulse.example.workers.dev/" target="_blank" rel="noopener">${icon("dumbbell")}<span class="grow"><div>Abrir o Pulse</div><div class="sub">O app de treino manda o peso, o treino do dia e o cardio para a Mesa</div></span>${icon("chevron-right")}</a></div>`;
   },
   seguranca: () => {
+    if (copia === null) { copia = undefined; api("/api/copia").then((r) => { copia = r.ultima || false; rerender(); }).catch(() => {}); }
     if (digitalOk === null) { digitalOk = undefined; digitalDisponivel().then((v) => { digitalOk = v; rerender(); }); }
     return `<div class="rows">
     ${temDigital() ? `<div class="row">${icon("smartphone")}<span class="grow"><div>Digital ativa</div><div class="sub">Destrava a Mesa neste celular</div></span><button class="btn txt" data-act="aj-digital-remover">Remover</button></div>`
       : digitalOk ? `<div class="row">${icon("smartphone")}<span class="grow"><div>Desbloquear com a digital</div><div class="sub">Em vez de digitar a senha</div></span><button class="btn cta" data-act="aj-digital-ativar">Ativar</button></div>`
       : `<div class="row">${icon("smartphone")}<span class="grow"><div>Digital indisponível</div><div class="sub">Este navegador não oferece digital para apps da web — vale a senha</div></span></div>`}
     <div class="row"><span class="grow sub">A Mesa trava depois de ${LS.get("app_idle_h", 4)} horas sem uso. Os botões das notificações continuam funcionando.</span></div></div>
+    <div class="rows" style="margin-top:.75rem"><div class="row">${icon("archive")}<span class="grow"><div>Cópia dos dados</div><div class="sub">${copiaTxt()}</div></span></div>
+    <button class="row" data-act="aj-baixar">${icon("share-2")}<span class="grow"><div>Baixar meus dados</div><div class="sub">Um arquivo com tudo da família: planos, refeições, peso e saúde. Guarde num lugar só seu.</div></span></button></div>
     <div class="rows" style="margin-top:.75rem"><button class="row sair" data-act="aj-sair">${icon("log-out")}<span class="grow">Sair deste celular</span></button></div>`;
   },
   app: () => {
@@ -267,7 +272,7 @@ export function render() {
 export function abrirAjustes(s = null) { secao = s; location.hash = "ajustes"; rerender(); }
 
 export const acts = {
-  "aj-sec": (b) => { secao = b.dataset.s; if (secao === "ideias") ideias = null; rerender(); scrollTo(0, 0); },
+  "aj-sec": (b) => { secao = b.dataset.s; if (secao === "ideias") ideias = null; if (secao === "seguranca") copia = null; rerender(); scrollTo(0, 0); },
   // troca o tipo sem redesenhar (o texto já digitado continua no campo)
   "aj-tipo-ideia": (b) => {
     tipoIdeia = b.dataset.v;
@@ -313,6 +318,11 @@ export const acts = {
     if (!confirm("Remover a digital deste celular? Depois de horas sem uso, a Mesa vai pedir a senha.")) return;
     try { await removerDigital(); toast("Digital removida"); } catch (e) { toast(e.message); }
     rerender();
+  },
+  "aj-baixar": async (b) => {
+    b.disabled = true;
+    try { await baixarDados(); } catch (e) { toast(e.message); }
+    b.disabled = false;
   },
   "aj-sair": async () => { if (confirm("Sair deste celular? Ele para de receber notificações.")) await sair(); },
   "aj-instalar": async () => { instalar.prompt(); await instalar.userChoice.catch(() => {}); instalar = null; rerender(); },

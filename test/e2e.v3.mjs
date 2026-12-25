@@ -735,6 +735,12 @@ if (real) {
   await p.click("[data-act=aj-digital-ativar]");
   await p.waitForSelector("[data-act=aj-digital-remover]");
   ok(true, "digital cadastrada (autenticador virtual)");
+  // cópia dos dados: o arquivo baixado traz o plano e o que foi anotado
+  await p.waitForSelector("text=A primeira sai de madrugada");
+  const [arquivo] = await Promise.all([p.waitForEvent("download"), p.click("[data-act=aj-baixar]")]);
+  const copia = JSON.parse(readFileSync(await arquivo.path(), "utf8"));
+  ok(arquivo.suggestedFilename() === `mesa-dados-${copia.dia}.json` && copia.chaves.some((c) => c.k.startsWith("plan:")) && copia.log.length > 0, "Baixar meus dados: arquivo com o plano e as anotações");
+  await shot("v3-95b-copia");
   const travar = async () => { await ctx.clearCookies({ name: "pf_sess" }); await p.evaluate(() => localStorage.setItem("app_ativo", "0")); await p.reload(); };
   const passkey = await p.evaluate(() => localStorage.getItem("app_passkey"));
   await p.evaluate(() => localStorage.removeItem("app_passkey"));
