@@ -205,6 +205,17 @@ await pausa(300);
 o = JSON.parse((await reg("partial", almoco)) || "{}");
 ok(o.tambem === true && !o.fora.length && o.outraKcal > 0 && (await reg("eaten", almoco)) === "1", "'comi também' numa refeição limpa: refeição inteira + o extra, marcada como feita");
 ok(await p.isVisible(`.tl .meal [data-m="${almoco}"] >> text=comeu também`), "o cartão mostra 'comeu também'");
+await p.click(".tl [data-act=ficha] >> nth=1");
+await p.click("dialog.folha [data-act=item] >> nth=0");
+await pausa(200);
+o = JSON.parse((await reg("partial", almoco)) || "{}");
+ok(o.fora.length === 1 && o.outraKcal > 0 && /oxinha/.test(o.outra), "desligar um ingrediente mantém o 'comi também'");
+await p.click("dialog.folha [data-act=item] >> nth=0");
+await pausa(200);
+o = JSON.parse((await reg("partial", almoco)) || "{}");
+ok(o.tambem === true && !o.fora.length && o.outraKcal > 0, "religar o ingrediente volta à refeição inteira + o extra");
+await p.keyboard.press("Escape");
+await p.waitForSelector("dialog.folha", { state: "detached" }).catch(() => {});
 
 // comemos fora: uma anotação para todos, com a porção de cada um, e o Desfazer de todos
 await p.waitForSelector("#toast.on", { state: "hidden", timeout: 8000 }).catch(() => {});
@@ -219,6 +230,10 @@ await p.click("dialog.folha [data-act=outra-junto][data-p=marina][data-v='0.5']"
 await p.click("dialog.folha [data-act=outra-junto][data-p=theo][data-v=pouco]");
 await shot("v3-53-comemos-fora");
 const foraDe = () => p.evaluate(async () => { const { log } = await import("/js/sync.js"); return Object.fromEntries(log.all("partial", (x) => String(x.v).includes("Cheeseburger (App")).map((x) => [x.person, { ...JSON.parse(x.v), aceite: log.get("aceite", x.day, x.person, x.k)?.v, comeu: log.get("eaten", x.day, x.person, x.k)?.v }])); });
+await p.click("dialog.folha [data-act=outra-salvar]");
+await p.waitForSelector("dialog.folha [role=alert] >> text=alergia a ovo");
+ok(!Object.keys(await foraDe()).length, "comida que costuma levar ovo para o Theo: avisa antes de anotar");
+await shot("v3-54-alergia");
 await p.click("dialog.folha [data-act=outra-salvar]");
 await pausa(300);
 o = await foraDe();
@@ -295,7 +310,9 @@ if (await p.isVisible("[data-act=preparo]")) {
   await p.click("dialog.folha [data-act=cozinha]");
   await p.waitForSelector(".cozinha");
   ok(true, "preparo abre o modo cozinha");
-  await p.click(".cozinha [data-k=fechar]");
+  await p.keyboard.press("Escape"); // o mesmo caminho do "voltar" do Android
+  await p.waitForSelector(".cozinha", { state: "detached" });
+  ok(true, "Esc (ou o 'voltar' do celular) fecha o modo cozinha");
 }
 
 // ---------- tela infantil do Theo ----------
@@ -484,9 +501,11 @@ await p.evaluate(async () => {
 await p.evaluate(() => { location.hash = "hoje"; });
 await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); // voltou para o app: busca as análises de novo (sem recarregar)
 await p.waitForSelector("dialog.folha [data-act=ler-analise]", { timeout: 8000 });
-ok(await p.isVisible("dialog.folha >> text=O Claude deixou uma análise para você") && await p.locator("[data-act=ler-analise]").count() === 2,
-  "análise não lida chega sozinha numa janela e também fica como cartão na Hoje");
-await p.click("dialog.folha [data-act=ler-analise]");
+ok(await p.isVisible("dialog.folha >> text=O Claude deixou uma análise para você"), "análise não lida chega sozinha numa janela");
+await p.keyboard.press("Escape");
+await p.waitForSelector("dialog.folha", { state: "detached" }); // o cartão só é garantido depois que a janela fecha (ela redesenha a Hoje)
+ok(await p.isVisible("[data-act=ler-analise]"), "e também fica como cartão na Hoje");
+await p.click("[data-act=ler-analise]");
 await p.waitForSelector("dialog.folha >> text=os gases caíram");
 await p.keyboard.press("Escape");
 await pausa(400);
@@ -496,7 +515,7 @@ await p.evaluate(() => { location.hash = "diario"; });
 await p.click("[data-act=colar-analise]");
 await p.fill("dialog.folha [name=resposta]", "Resposta colada do Claude");
 await p.click("dialog.folha [data-act=colar-salvar]");
-await pausa(400);
+await p.waitForSelector("dialog.folha", { state: "detached" }); // a folha só fecha depois que o servidor gravou
 ok(await p.isVisible(".diario >> text=Resposta colada do Claude"), "a resposta colada vira uma análise no Diário");
 await p.click("[data-act=analise-quem][data-v=familia]");
 const pedidoFam = decodeURIComponent((await p.getAttribute(".diario a[href^='https://claude.ai/new?q=']", "href")).split("q=")[1]);
@@ -569,6 +588,17 @@ const k1 = await p.getAttribute(".compras [data-act=pegar] >> nth=0", "data-k");
 await p.click(".compras [data-act=pegar] >> nth=0");
 await pausa(200);
 ok((await regsDe("shop")).some((r) => r.k === k1 && r.v === "1"), "tocar no item põe no carrinho (mesmo registro da antiga)");
+const pego = (k) => p.getAttribute(`.compras [data-act=pegar][data-k="${k}"]`, "aria-pressed");
+await p.click(".compras [data-act=cmp-semana][data-n=tudo]");
+ok((await pego(k1)) === "true", "o que foi comprado na semana aparece comprado em 'Tudo'");
+await p.click(".compras [data-act=cmp-filtro][data-p=rafael]");
+const k3 = await p.getAttribute('.compras [data-act=pegar][aria-pressed="false"] >> nth=0', "data-k");
+await p.click(`.compras [data-act=pegar][data-k="${k3}"]`);
+await pausa(200);
+ok((await pego(k3)) === "true" && (await regsDe("shop")).some((r) => r.k === k3 && r.person === "rafael"), "com uma pessoa escolhida, a marca é só dela");
+await p.click('.compras [data-act=cmp-filtro][data-p=""]');
+await shot("v3-82-compras-tudo");
+await p.click(".compras [data-act=cmp-semana][data-n='1']");
 const k2 = await p.getAttribute(".compras [data-act=casa] >> nth=0", "data-k");
 await p.click(".compras [data-act=casa] >> nth=0");
 await pausa(200);

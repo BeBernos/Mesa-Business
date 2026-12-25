@@ -71,7 +71,8 @@ store sells it: how many packs or which cut, and how much is left over.
 weight from the training app read as a 7-day average and weekly trend, and Claude's written reviews — per person or for
 the family, by week or month — which open on their own until read.
 
-**Child view** — no calories: "ate well / a little / refused" per meal, the allergy always in sight, a bear mascot.
+**Child view** — no calories: "ate well / a little / refused" per meal, the allergy always in sight (a plan that puts
+the allergen on that plate is refused), a bear mascot.
 
 **Proactive, not naggy** — reminders at meal time that skip what was eaten, with "Ate it" and "15 min" on the
 notification. Tapping it opens the same answers in the app, because iPhones don't show buttons on web notifications. Water

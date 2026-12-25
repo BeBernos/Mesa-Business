@@ -37,10 +37,13 @@ export function alternarPulei(data, pessoa, id) {
   return true;
 }
 
-/** Troca a opção do dia (0 = a do plano). Os itens mudam, então o "só parte" daquela refeição sai. */
+/** Troca a opção do dia (0 = a do plano). Os itens mudam, então o "só parte" daquela refeição sai; o "comi também" fica. */
 export function trocarOpcao(data, pessoa, id, i) {
   if (i) log.set("swap", data, pessoa, id, String(i)); else log.del("swap", data, pessoa, id);
-  log.del("partial", data, pessoa, id);
+  let p = null;
+  try { p = JSON.parse(log.get("partial", data, pessoa, id)?.v || "null"); } catch (e) {}
+  if (p?.tambem) log.set("partial", data, pessoa, id, JSON.stringify({ ...p, fora: [] }));
+  else log.del("partial", data, pessoa, id);
 }
 
 /** Como a criança comeu ("bem" | "pouco" | "recusou"). Tocar de novo no mesmo desmarca a refeição. */

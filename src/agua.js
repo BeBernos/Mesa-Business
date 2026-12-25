@@ -7,16 +7,22 @@ const min = (hm) => +hm.slice(0, 2) * 60 + +hm.slice(3);
 const ESPACO = 240; // minutos entre avisos: espalha os poucos do dia (TETO em proativo.js) da manhã à noite
 const QUIETO_APOS_REGISTRO = 10; // minutos
 
-/** Ajustes da água de uma pessoa, já validados (hora inválida ou janela invertida → padrão). */
+/** Ajustes da água de uma pessoa, já validados (hora inválida ou janela vazia → padrão). Dormir depois da meia-noite vale. */
 export function cfgAgua(bruto) {
   const b = bruto && typeof bruto === "object" ? bruto : {};
-  const janela = HM.test(b.acorda) && HM.test(b.dorme) && min(b.acorda) < min(b.dorme);
+  const janela = HM.test(b.acorda) && HM.test(b.dorme) && b.acorda !== b.dorme;
   return { ligado: b.ligado !== false, acorda: janela ? b.acorda : PADRAO.acorda, dorme: janela ? b.dorme : PADRAO.dorme };
 }
 
+/** Fim da janela no dia, em minutos. Quem dorme depois da meia-noite (dorme "00:30") tem o dia até as 24:00: a conta da água
+ *  zera à meia-noite, e avisar depois dela cobraria a água do dia novo. */
+const fim = (cfg) => (min(cfg.dorme) > min(cfg.acorda) ? min(cfg.dorme) : 1440);
+/** A pessoa está acordada, no mesmo dia em que acordou? */
+export const acordado = (cfg, hm) => min(hm) >= min(cfg.acorda) && min(hm) < fim(cfg);
+
 /** Quanto já deveria ter bebido às `hm`, em ml (0 antes de acordar, a meta depois de dormir). */
 export function esperadoAgora(metaMl, cfg, hm) {
-  const f = (min(hm) - min(cfg.acorda)) / (min(cfg.dorme) - min(cfg.acorda));
+  const f = (min(hm) - min(cfg.acorda)) / (fim(cfg) - min(cfg.acorda));
   return Math.round(metaMl * Math.max(0, Math.min(1, f)));
 }
 
@@ -30,7 +36,7 @@ const litros = (v) => (v / 1000).toLocaleString("pt-BR", { maximumFractionDigits
  */
 export function avisoDeAgua(f) {
   const { hm, agora, metaMl, bebido, cfg } = f;
-  if (!cfg.ligado || min(hm) < min(cfg.acorda) || min(hm) >= min(cfg.dorme) || bebido >= metaMl) return null;
+  if (!cfg.ligado || !acordado(cfg, hm) || bebido >= metaMl) return null;
   const atraso = esperadoAgora(metaMl, cfg, hm) - bebido;
   if (atraso < 250) return null;
   if (f.ultimoRegistro && agora - f.ultimoRegistro < QUIETO_APOS_REGISTRO * 60e3) return null;

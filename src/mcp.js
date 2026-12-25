@@ -21,6 +21,8 @@ export const REGRAS = `Formato "plano-familia/2" (JSON). Regras:
 - Tratamento (fora do plano, cadastrado no app por pessoa): no contexto vem em "tratamentos" (nome, início, dias, doses com "quando" = refeição ou HH:MM), "dosesTomadas" e "efeitosColaterais". O "diarioDeSintomas" traz {tipo, intensidade, hora, texto} (registros antigos: {texto, nivel}); tipos sangue/peso/febre/dornoite são sinais de alerta. Use isso para ajustar a dieta e, se for o caso, sugerir estender, parar ou começar a reintrodução — sem prescrever remédio.
 - Datas AAAA-MM-DD, horas HH:MM (24h, São Paulo). Um item de "dias" para cada data de "inicio" a "fim".
 - Pessoas com ids fixos: rafael, marina, theo. "metas.kcal" por tipo de dia ({"T":2400,"D":2200}) ou um número; "metas.agua" (ml por dia) é opcional — sem ela, a Mesa usa 35 ml/kg. "crianca": true (opcional; o Theo já é) troca as calorias por "comeu bem / pouco / recusou" — no contexto vem como aceitacaoCrianca.
+- "alergias": ["ovo"] em cada pessoa que tem alergia (Theo: sempre). A Mesa confere título, itens, opções e notas do prato da pessoa e BARRA a publicação se o alimento aparecer, também em comida que o leva (ovo: maionese, panetone, rabanada, omelete, pudim…). Se a receita dela não leva, escreva "sem ovo" na observação do item ("Pão de hambúrguer", 1, "un", "sem ovo").
+- Sintoma é sempre de 0 a 3 (0 nada, 1 leve, 2 médio, 3 forte), a escala que a pessoa vê no app: use-a em critério de teste, notas e avisos. Nunca 0 a 10. O app só libera "Pode começar o teste" com inchaço 0 ou 1 nos últimos 5 fechamentos.
 - Item de refeição: ["Nome", quantidade, "unidade"] ou ["Nome", qtd, "unid", "obs"]; unidades g, ml ou un; SEMPRE peso cru.
   Use o mesmo nome para o mesmo alimento no plano todo (a lista de compras soma pelo nome).
   Item também pode ser objeto {"nome","qtd","unid","kcal","proteina"}: kcal/proteína por item são opcionais e deixam exato o
@@ -28,7 +30,7 @@ export const REGRAS = `Formato "plano-familia/2" (JSON). Regras:
 - Toda refeição: hora, nome (o momento: "Café da manhã", "Almoço"...), titulo (o prato), kcal e proteina (números), itens.
   Sempre preencha também carbo e gordura (g) de cada refeição e de cada modelo — sem eles a Mesa só consegue estimar pelos ingredientes. Opcionais: nota, familia (true = mesma comida da família, só muda a porção), tipo (cafe|almoco|jantar|lanche|ceia|treino).
 - "modelos" define refeições que se repetem; use {"hora":"07:00","modelo":"id"}. "alternativas": ["id", ...] dá outras opções
-  para o mesmo horário (a pessoa troca no app; as calorias acompanham; a lista de compras segue a principal).
+  para o mesmo horário (a pessoa troca no app; as calorias, o lembrete e a lista de compras acompanham a troca).
 - A soma do dia de cada pessoa deve ficar a ±5% da meta do tipo de dia.
 - Todo nome de item deve estar em compras.categorias (Açougue, Hortifruti, Laticínios, Padaria, Mercearia, Congelados, Suplementos).
 - Carnes (Açougue): a família compra só na Swift da região do CEP 01000-000, que vende por peça ou em pacotes (500 g, 1 kg), não por grama como açougue. Monte a proteína do plano pelo que a Swift dessa região vende: some a carne da semana e feche em embalagens inteiras (diga quantos pacotes e de quanto), escolhendo cortes e porções que aproveitem o pacote aberto, sem sobra perdida.

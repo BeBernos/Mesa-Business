@@ -5,7 +5,8 @@ import { salvarParte, foto, restaurar } from "../../js/acoes.js";
 import { ACEITE } from "./ficha.js";
 import { esc, fmt, icon, abrirFolha, fecharFolha, toast } from "../ui.js";
 import { log } from "../../js/sync.js";
-import { estimarTexto, semValor } from "../../js/comida.js";
+import { estimarTexto, semValor, acharFaltas } from "../../js/comida.js";
+import { temAlergeno } from "../../js/alergia.js";
 
 // faixa de kcal e proteína (g) por tipo × tamanho; grava a média
 export const ESTIMATIVAS = {
@@ -39,15 +40,24 @@ export const buscar = (termo, lista = tabela || []) => {
 
 /** Registros com só o nome (sem kcal), inclusive os antigos: estima pelo texto e grava uma vez, para os anéis e o Claude contarem.
  *  Os de antes da 3.0.12 (com kcal, sem carbo e gordura) ganham os dois pelo texto, na proporção das kcal que já tinham.
- *  Os de antes da 3.0.15 que somaram só parte das comidas ganham a lista do que ficou sem valor (`faltaKcal`). */
+ *  Os de antes da 3.0.15 que somaram só parte das comidas ganham a lista do que ficou sem valor (`faltaKcal`), e o que está
+ *  nessa lista entra na conta quando a tabela ganha a comida. */
 export async function completarSemKcal() {
   const t = await carregarTabela();
   let n = 0;
-  for (const r of t ? log.all("partial", (x) => String(x.v).includes('"outra"') && !String(x.v).includes('"faltaKcal"')) : []) {
+  for (const r of t ? log.all("partial", (x) => String(x.v).includes('"outra"')) : []) {
     if (ehCrianca(r.person)) continue; // criança não conta caloria
     let p; try { p = JSON.parse(r.v); } catch (e) { continue; }
     const est = p.outra && estimarTexto(p.outra, t);
     if (!p.outra) continue;
+    if (p.faltaKcal?.length) {
+      const { soma, falta } = acharFaltas(p.outra, p.faltaKcal, t);
+      if (falta.length === p.faltaKcal.length) continue;
+      const { faltaKcal, ...resto } = p, mais = (k, v) => (Number(p[k]) || 0) + v;
+      log.set("partial", r.day, r.person, r.k, JSON.stringify({ ...resto, outraKcal: mais("outraKcal", soma.kcal), outraProt: mais("outraProt", soma.proteina), outraCarb: mais("outraCarb", soma.carbo), outraGord: mais("outraGord", soma.gordura), ...faltando(falta) }));
+      n++;
+      continue;
+    }
     if (p.semKcal || !p.outraKcal) {
       if (!est || (!est.kcal && !p.semKcal)) continue;
       const { semKcal, ...resto } = p;
@@ -141,6 +151,18 @@ function lista() {
     <span class="grow"><div>${esc(x.nome)}</div><div class="sub">${esc(x.porcao)}</div></span><span class="end num">~${fmt(x.kcal)} kcal</span></button>`).join("")}</div>`;
 }
 
+// caloria de uma refeição que pede confirmação: quase sempre é quantidade ou item trocado ("6 costelas" = 6 porções)
+const MUITA_KCAL = 2000;
+/** O que precisa de um segundo toque antes de gravar: caloria alta demais e alergia de quem comeu junto. */
+function alertas(e) {
+  if (!e) return [];
+  const m = daqui(), antes = E.tambem ? parcial(S.data, S.pessoa, m.id)?.outraKcal || 0 : 0, total = antes + (e.outraKcal || 0);
+  return [...(total > MUITA_KCAL ? [`São ~${fmt(total)} kcal numa refeição só. A quantidade está certa? Se não, toque em − ou em Cancelar.`] : []),
+    ...S.plano.pessoas.filter((p) => E.juntos[p.id] && E.juntos[p.id] !== "recusou").flatMap((p) => p.alergias.map((a) => [p, a, temAlergeno(a, e.outra)]).filter((x) => x[2])
+      .map(([, a, r]) => `${p.nome} tem alergia a ${a}, e “${r.termo}” ${r.certo ? `tem ${a}` : `costuma levar ${a}`}. Confira antes de anotar.`))];
+}
+const confirmado = (al) => !al.length || E.confirmou === al.join("|");
+
 function resumoDe(e) {
   if (!e) return E.modo === "buscar" && E.termo.trim() && buscar(E.termo).length ? "Toque no item da lista (ou use Estimar)" : "Escolha o que comeu";
   const semConta = e.faltaKcal ? ` <span class="muted">(ou mais: falta a caloria de ${esc(e.faltaKcal.join(", "))}; use Estimar)</span>` : "";
@@ -148,7 +170,7 @@ function resumoDe(e) {
 }
 
 function corpo() {
-  const e = escolha();
+  const e = escolha(), al = alertas(e), pede = al.length && confirmado(al);
   const resumo = resumoDe(e);
   const busca = `<input class="input" name="busca" type="search" placeholder="O que você comeu?" autocomplete="off" value="${esc(E.termo)}" aria-label="Buscar alimento">
     <div id="outra-lista" style="margin-top:.5rem">${lista()}</div>
@@ -165,7 +187,8 @@ function corpo() {
     ${E.refs ? juntos() : ""}
     <p class="muted" style="margin-top:1rem">Valores aproximados — a Mesa marca como estimativa e o Claude ajusta quando analisar.</p>
     <p class="outra-resumo" aria-live="polite">${resumo}</p>
-    <div class="foot"><button class="btn" data-act="outra-fechar">Cancelar</button><button class="btn cta" data-act="outra-salvar" ${e ? "" : "disabled"}>Registrar</button></div>`;
+    ${pede ? `<div role="alert">${al.map((a) => `<div class="glass card aviso-dia alerta" style="margin-top:.5rem">${esc(a)}</div>`).join("")}</div>` : ""}
+    <div class="foot"><button class="btn" data-act="outra-fechar">Cancelar</button><button class="btn cta" data-act="outra-salvar" ${e ? "" : "disabled"}>${pede ? "Está certo, registrar" : "Registrar"}</button></div>`;
 }
 
 function repintar() {
@@ -230,6 +253,8 @@ export const acts = {
   "outra-salvar": () => {
     const e = escolha(), m = daqui();
     if (!e || !m) return;
+    const al = alertas(e);
+    if (!confirmado(al)) { E.confirmou = al.join("|"); repintar(); document.querySelector("dialog.folha [role=alert]")?.scrollIntoView({ block: "center" }); return; }
     const { data, pessoa } = S, antes = [];
     // só o nome (sem kcal) fica marcado "semKcal" — o Claude não lê como zero exato
     const registro = (ref, { semKcal, ...resto }) => ({ fora: ref.itens.map((it) => it.nome), ...resto, outraKcal: resto.outraKcal || 0, ...(semKcal ? { semKcal: true } : { estimativa: true }) });

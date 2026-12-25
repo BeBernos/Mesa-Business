@@ -111,10 +111,10 @@ export const acts = {
     if (futuro(S.data)) return toast(AVISO_FUTURO);
     const m = refeicaoAtual(b.dataset.m);
     const nome = m.itens[+b.dataset.n].nome;
-    const fora = new Set(parcial(S.data, S.pessoa, m.id)?.fora || []);
+    const p = parcial(S.data, S.pessoa, m.id), fora = new Set(p?.fora || []);
     fora.has(nome) ? fora.delete(nome) : fora.add(nome);
     const antes = foto(S.data, S.pessoa, m.id);
-    salvarParte(S.data, S.pessoa, m, { fora: [...fora] });
+    salvarParte(S.data, S.pessoa, m, { ...(p?.outra ? { ...p, tambem: true } : {}), fora: [...fora] }); // o que comeu além (ou no lugar) continua anotado
     toast(fora.size ? "Comeu parte" : "Comeu tudo", () => { restaurar(S.data, S.pessoa, m.id, antes); repintarFicha(m.id); });
     repintarFicha(m.id);
   },

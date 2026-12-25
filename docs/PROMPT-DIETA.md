@@ -18,6 +18,8 @@ O app confere tudo antes de publicar. Se algo estiver errado, ele mostra a lista
 > - Um item é `["Nome", quantidade, "unidade"]` ou `["Nome", quantidade, "unidade", "observação"]`. Também pode ser objeto `{"nome": "Arroz", "qtd": 80, "unid": "g", "kcal": 288, "proteina": 6}`: kcal e proteína **por item** são opcionais, mas deixam exato o "comi só parte" do app (vale nos itens que mais pesam). Use o **mesmo nome** para o mesmo alimento em todo o plano, porque a lista de compras soma pelo nome.
 > - `kcal` e `proteina` de cada refeição precisam ser números. Preencha também `carbo` e `gordura` (g) em toda refeição e modelo (sem eles a Mesa estima pelos ingredientes). Some as refeições do dia e confira contra a meta (tolerância de ±5%).
 > - **Não use verde em nada** (nem no campo `cor` das pessoas). O app recusa cores verdes. Pode omitir `cor`: o app já tem a paleta da família.
+> - **Alergia barra a publicação.** Quem tem alergia leva `"alergias": ["ovo"]` (o Theo, sempre). A Mesa confere título, itens, opções e notas do prato da pessoa e recusa o plano se o alimento aparecer, também nas comidas que o levam (maionese, panetone, rabanada, omelete, pudim). Se a receita dela não leva, escreva "sem ovo" na observação do item.
+> - **Sintoma é sempre de 0 a 3** (0 nada, 1 leve, 2 médio, 3 forte), a escala do app. Vale para critério de teste, notas e avisos. Nunca 0 a 10.
 > - Um alimento de teste (FODMAP etc.) entra como **item da refeição** do dia do teste. Também deve aparecer em `testes` e, de preferência, num `avisos` do dia.
 >
 > **Estrutura**
@@ -33,7 +35,7 @@ O app confere tudo antes de publicar. Se algo estiver errado, ele mostra a lista
 >     "detalhe": "2.400 treino / 2.200 descanso · 150g de proteína",
 >     "metas": { "kcal": { "T": 2400, "D": 2200, "X": 2400 }, "proteina": 150, "agua": 3000 },   // kcal por tipo de dia, ou um número só; "agua" em ml (opcional; sem ela, 35 ml/kg)
 >     "peso": { "atual": 83.8, "data": "2026-10-17", "meta": "83–84 kg", "historico": [["2026-09-20", 84.2]] },  // opcional
->     "suplementos": ["Ômega 3 2×/dia"], "restricoes": ["Alergia a ovo"],
+>     "suplementos": ["Ômega 3 2×/dia"], "restricoes": ["Alergia a ovo"], "alergias": ["ovo"],   // alergias: confere o prato e barra a publicação
 >     "crianca": false   // opcional; true = a Mesa marca "comeu bem / pouco / recusou" em vez de calorias (o Theo já é tratado como criança)           // opcionais
 >   }],
 >   "tiposDeDia": { "T": "Treino", "D": "Descanso", "X": "Treino 5h" },
@@ -78,7 +80,7 @@ O app confere tudo antes de publicar. Se algo estiver errado, ele mostra a lista
 > - `nome`: o momento ("Café da manhã", "Almoço", "Lanche da tarde", "Jantar", "Ceia", "Pré-treino").
 > - `titulo`: o prato ("Peito de frango grelhado").
 > - `familia: true` quando é a mesma comida da família, que só muda a porção.
-> - `alternativas`: as **outras opções** para aquele horário (ids de `modelos` ou refeições completas). No app, a pessoa toca e troca a opção do dia; as calorias acompanham. A lista de compras acompanha a troca; a da Cesta segue a opção principal. Não precisa escrever "Opção 1 de 3": o app numera sozinho.
+> - `alternativas`: as **outras opções** para aquele horário (ids de `modelos` ou refeições completas). No app, a pessoa toca e troca a opção do dia; as calorias acompanham. O lembrete da refeição, a lista de compras e a da Cesta acompanham a troca. Não precisa escrever "Opção 1 de 3": o app numera sozinho.
 > - `nota`: 1 frase.
 > - `tipo` (opcional): `cafe`, `almoco`, `jantar`, `lanche`, `ceia` ou `treino`. Escolhe o ícone; sem ele, o app deduz pelo nome.
 >

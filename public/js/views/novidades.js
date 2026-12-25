@@ -3,6 +3,22 @@
 
 export const NOVIDADES = [
   {
+    versao: "3.0.24", data: "2026-12-25", titulo: "A alergia do Theo conferida, e contas em que dá para confiar",
+    itens: [
+      "**Alergia:** um plano com ovo no prato do Theo (ou com algo que leva ovo, como maionese e panetone) não é mais aceito. Em “Comemos fora”, a Mesa avisa antes de anotar para ele.",
+      "**O dia vira junto com você:** com o app aberto de um dia para o outro, a água e o “Comi” não caem mais em ontem.",
+      "**Pode começar o teste?** Na semana de um teste de alimento, a Hoje e o Diário dizem se o inchaço já deixa começar, pelos últimos 5 dias fechados.",
+      "**Média com a parte que falta:** “2.100 kcal/dia, com 80% das refeições marcadas”. O “Não quis” do Theo não conta mais como refeição comida.",
+      "**O que você digita:** “1,5 pizza”, “1 kg de picanha”, “água com gás” e “salada sem frango” agora dão a conta certa. Acima de 2.000 kcal numa refeição, a Mesa pergunta antes de anotar.",
+      "**Comida que estava sem caloria** entra na conta sozinha quando a lista passa a conhecer ela.",
+      "**Desligar um ingrediente** não apaga mais o “Comi também”.",
+      "**Compras:** marcar com uma pessoa escolhida vale só para ela, e o que você comprou na semana aparece no mês e em “Tudo” (e o contrário), com quanto ainda falta.",
+      "**Trocou a opção?** O lembrete da refeição e a lista da Cesta agora seguem a troca.",
+      "**Modo cozinha:** o “voltar” do celular fecha, e a tela continua acesa depois que você sai e volta.",
+      "**Água:** quem dorme depois da meia-noite pode pôr o horário de verdade nos Ajustes.",
+    ],
+  },
+  {
     versao: "3.0.23", data: "2026-12-24", titulo: "Cozinhar agora: a panela e o prato de cada um",
     itens: [
       "**Cozinhar agora (na Hoje):** o próximo almoço ou jantar com o **total** de cada ingrediente e a **porção de cada um**, tudo na mesma tela, com o preparo embaixo. O que o Theo não come aparece como “Theo: não”.",

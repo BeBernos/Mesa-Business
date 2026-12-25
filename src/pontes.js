@@ -81,13 +81,16 @@ export async function ponteCompras(env, de, ate) {
     if (ult && ult.id === h.id && addDays(ult.ate, 1) === d) ult.ate = d;
     else trechos.push({ id: h.id, titulo: h.title, de: d, ate: d });
   }
+  // a opção que a pessoa trocou no app vale também para o mercado
+  const { results } = await (await db(env)).prepare(`SELECT day, person, k, v FROM log WHERE kind = 'swap' AND deleted = 0 AND day >= ? AND day <= ?`).bind(de, ate).all();
+  const trocas = new Map(results.map((r) => [`${r.day}|${r.person}|${r.k}`, r.v]));
   const acc = new Map();
   const cache = new Map();
   for (const t of trechos) {
     if (!cache.has(t.id)) cache.set(t.id, normalizarPlano((await lerPlanoBruto(env, t.id)) || "").plano);
     const plano = cache.get(t.id);
     if (!plano) continue;
-    for (const { categoria, itens } of listaDeCompras(plano, t.de, t.ate)) {
+    for (const { categoria, itens } of listaDeCompras(plano, t.de, t.ate, undefined, (d, pid, id) => trocas.get(`${d}|${pid}|${id}`))) {
       for (const it of itens) {
         const k = `${it.nome}|${it.unid}`;
         const cur = acc.get(k) || { categoria, nome: it.nome, unid: it.unid, qtd: null };

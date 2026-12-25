@@ -46,6 +46,8 @@ de IA da própria família leem ou mudam algo**, sem serviços de terceiros no m
 - **Link do conector vazado:** segredo longo guardado no servidor; "Gerar outro" desliga o anterior na hora; publicar
   sempre passa por validação e confirmação.
 - **Saúde de um no dia do outro:** tratamentos, testes, notas e alertas têm dono; textos do plano que valem para todos são filtrados por pessoa antes de aparecer.
+- **Alergia:** o plano, venha do app, da API ou do conector, é recusado se o alimento da alergia (ou uma comida que o
+  leva, como a maionese no caso do ovo) aparece no prato da pessoa; o que só costuma levar vira aviso. É uma rede a mais, pela lista de nomes: não substitui conferir o rótulo.
 - **Plano trocado sem querer:** com um celular marcado como o que atualiza o plano, os outros não publicam, voltam nem apagam
   planos (`403`). Protege contra engano, não contra quem já tem a senha.
 - **Notificações:** criptografia de ponta a ponta (RFC 8291) com VAPID.

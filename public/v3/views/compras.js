@@ -4,14 +4,15 @@ import { S, rerender, hoje, cor } from "../../js/state.js";
 import { semanas, listaDeCompras, fmtQtd, slug, custoDaLista, ddmm, somaDias } from "../../js/plan.js";
 import { naSwift } from "../../js/swift.js";
 import { log, LS } from "../../js/sync.js";
+import { estadoDoItem } from "../../js/carrinho.js";
 import { md } from "../../js/ui.js";
 import { esc, icon, topo, toast } from "../ui.js";
 
 let sel = null; // número da semana, "tudo" ou "m:AAAA-MM" (mês do calendário)
 let filtro = ""; // "" = família
 let seguirTrocas = LS.get("app_cmp_trocas", true); // preferência deste celular
-// registro "shop" do período: v "1" = no carrinho, v "casa" = já tem em casa (sai da conta)
-const estado = (chave, k) => log.get("shop", chave, "", k)?.v || "";
+const trocada = (d, pid, id) => log.get("swap", d, pid, id)?.v || 0;
+const opcaoDaLista = () => (seguirTrocas ? trocada : null);
 
 /** Meses do calendário que o plano cobre (o primeiro e o último podem vir pela metade). */
 function meses() {
@@ -33,21 +34,76 @@ function periodo() {
   const w = ws.find((x) => x.n === sel) || ws.find((x) => hoje() >= x.de && hoje() <= x.ate) || ws.find((x) => hoje() < x.de) || ws[0];
   return { chave: w.de, de: w.de, ate: w.ate, nome: `Semana ${w.n}`, n: w.n, custo: "nesta semana" };
 }
+/** Todos os períodos deste plano (a chave é o "dia" do registro "shop"). */
+const periodos = () => [...semanas(S.plano).map((w) => ({ chave: w.de, de: w.de, ate: w.ate })), ...meses().map((m) => ({ chave: `mes-${m.id.slice(2)}`, de: m.de, ate: m.ate })),
+  { chave: `tudo-${S.plano.inicio}`, de: S.plano.inicio, ate: S.plano.fim }];
+const dentro = (a, b) => a.de >= b.de && a.ate <= b.ate;
+
+// registro "shop": dia = período, pessoa = o filtro da hora ("" = família), v "1" = no carrinho, "casa" = já tem em casa,
+// "0" = voltou para a lista (quando outra marca ainda cobre o item). Regras em js/carrinho.js
+function marcas() {
+  const ps = new Map(periodos().map((x) => [x.chave, x])), out = new Map();
+  for (const r of log.all("shop", (x) => ps.has(x.day))) out.set(r.k, [...(out.get(r.k) || []), { ...ps.get(r.day), ...r }]);
+  return out;
+}
+const marcasDe = (k) => marcas().get(k) || [];
+/** Em que dia e para quem vai cada item da lista: chave → [{ data, pid, qtd }]. */
+let memo = { chave: "", plano: null, m: null }; // a tela redesenha a cada toque: só refaz se mudou o plano, o período, o filtro ou uma troca
+function pedacosDe(per) {
+  const chave = JSON.stringify([per.chave, filtro, seguirTrocas && log.all("swap").map((r) => [r.day, r.person, r.k, r.v])]);
+  if (memo.plano === S.plano && memo.chave === chave) return memo.m;
+  const out = new Map();
+  for (let d = per.de; d <= per.ate; d = somaDias(d, 1)) for (const p of S.plano.pessoas) {
+    if (filtro && filtro !== p.id) continue;
+    for (const c of listaDeCompras(S.plano, d, d, p.id, opcaoDaLista())) for (const it of c.itens) {
+      if (!out.has(it.chave)) out.set(it.chave, []);
+      out.get(it.chave).push({ data: d, pid: p.id, qtd: it.qtd });
+    }
+  }
+  memo = { chave, plano: S.plano, m: out };
+  return out;
+}
+// item extra não tem dia nem pessoa: vale o período em que foi escrito
+const ehExtra = (k) => k.startsWith("x-");
+const extrasDe = (per) => { const ps = new Map(periodos().filter((x) => dentro(x, per)).map((x) => [x.chave, x])); return log.all("shopx", (r) => ps.has(r.day)); };
+const estadoExtra = (r) => ({ v: log.get("shop", r.day, "", `x-${r.k}`)?.v || "", falta: 0 });
+
+/** Marca (v "1" | "casa") ou devolve para a lista (v ""), no período e na pessoa da tela. Devolve o Desfazer. */
+function marcar(k, v) {
+  const per = periodo();
+  if (ehExtra(k)) {
+    const r = extrasDe(per).find((x) => `x-${x.k}` === k), antes = r && log.get("shop", r.day, "", k)?.v;
+    if (!r) return () => {};
+    v ? log.set("shop", r.day, "", k, v) : log.del("shop", r.day, "", k);
+    return () => (antes ? log.set("shop", r.day, "", k, antes) : log.del("shop", r.day, "", k));
+  }
+  // o que esta tela cobre inteiro sai; se ainda sobrar marca de um período ou pessoa maior, uma marca daqui vale por cima
+  const saem = marcasDe(k).filter((m) => dentro(m, per) && (!filtro || m.person === filtro)), antes = log.get("shop", per.chave, filtro, k)?.v;
+  for (const m of saem) log.del("shop", m.day, m.person, k);
+  const pedacos = pedacosDe(per).get(k) || [], resto = marcasDe(k), sobra = pedacos.some((x) => estadoDoItem([x], resto).v);
+  if (v || sobra) log.set("shop", per.chave, filtro, k, v || "0");
+  const pid = filtro;
+  return () => {
+    if (!antes) log.del("shop", per.chave, pid, k);
+    for (const m of saem) log.set("shop", m.day, m.person, k, m.v);
+  };
+}
 const real = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 
 export function render() {
   const ws = semanas(S.plano);
   const per = periodo();
-  const opcao = seguirTrocas ? (d, pid, id) => log.get("swap", d, pid, id)?.v || 0 : null;
   const trocas = log.all("swap", (r) => r.day >= per.de && r.day <= per.ate && Number(r.v) > 0 && (!filtro || r.person === filtro)).length;
-  const cats = listaDeCompras(S.plano, per.de, per.ate, filtro, opcao);
-  const extras = log.all("shopx", (r) => r.day === per.chave).map((r) => { try { return { ...JSON.parse(r.v), k: r.k }; } catch (e) { return null; } }).filter(Boolean);
-  if (extras.length) cats.push({ categoria: "Extras", itens: extras.map((x) => ({ nome: x.nome, qtd: null, unid: "", chave: `x-${x.k}`, extra: x.k })) });
+  const cats = listaDeCompras(S.plano, per.de, per.ate, filtro, opcaoDaLista());
+  const extras = extrasDe(per).map((r) => { try { return { ...JSON.parse(r.v), k: r.k, r }; } catch (e) { return null; } }).filter(Boolean);
+  if (extras.length) cats.push({ categoria: "Extras", itens: extras.map((x) => ({ nome: x.nome, qtd: null, unid: "", chave: `x-${x.k}`, extra: x.r })) });
+  const pedacos = pedacosDe(per), todas = marcas();
+  const estados = new Map(cats.flatMap((c) => c.itens).map((it) => { const ms = todas.get(it.chave) || []; return [it.chave, it.extra ? estadoExtra(it.extra) : ms.length ? estadoDoItem(pedacos.get(it.chave) || [], ms) : { v: "", falta: it.qtd }]; }));
 
   let total = 0, pegos = 0;
   const emCasa = [];
   for (const c of cats) for (const it of c.itens) {
-    const e = estado(per.chave, it.chave);
+    const e = estados.get(it.chave).v;
     if (e === "casa") { emCasa.push(it); continue; }
     total++;
     if (e) pegos++;
@@ -60,15 +116,15 @@ export function render() {
   const embalagem = (c, it) => { const e = !filtro && c.categoria === "Açougue" && it.unid === "g" && naSwift(it.nome, it.qtd); return e ? `<div class="sub">Swift: ${e.texto}${e.sobra >= 50 ? ` · sobram ~${Math.round(e.sobra / 10) * 10} g` : ""}</div>` : ""; };
 
   const secoes = cats.map((c) => {
-    const its = c.itens.map((it) => ({ ...it, e: estado(per.chave, it.chave) })).filter((it) => it.e !== "casa").sort((a, b) => !!a.e - !!b.e);
+    const its = c.itens.map((it) => ({ ...it, e: estados.get(it.chave).v, falta: estados.get(it.chave).falta })).filter((it) => it.e !== "casa").sort((a, b) => !!a.e - !!b.e);
     if (!its.length) return "";
     return `<div class="sec" style="margin-top:1.25rem"><span>${esc(c.categoria)}</span><span>${its.filter((x) => x.e).length}/${its.length}</span></div>
       <div class="rows">${its.map((it) => `<div class="row item-c ${it.e ? "pego" : ""}">
-        <button class="pegar" data-act="pegar" data-k="${esc(it.chave)}" aria-pressed="${!!it.e}"><span class="box">${icon("check", "sm")}</span><span class="grow"><div>${esc(it.nome)}</div>${embalagem(c, it)}</span><span class="end num">${qtd(it)}</span></button>
+        <button class="pegar" data-act="pegar" data-k="${esc(it.chave)}" aria-pressed="${!!it.e}"><span class="box">${icon("check", "sm")}</span><span class="grow"><div>${esc(it.nome)}</div>${!it.e && it.qtd && it.falta < it.qtd * 0.99 ? `<div class="sub">já comprou parte · faltam ${esc(fmtQtd(Math.round(it.falta), it.unid))}</div>` : ""}${embalagem(c, it)}</span><span class="end num">${qtd(it)}</span></button>
         ${it.e ? "" : `<button class="btn txt" data-act="casa" data-k="${esc(it.chave)}" aria-label="Já tenho ${esc(it.nome)} em casa">${icon("archive", "sm")}</button>`}</div>`).join("")}</div>`;
   }).join("") + (emCasa.length ? `<div class="sec" style="margin-top:1.25rem"><span>Já tem em casa</span><span>${emCasa.length}</span></div>
       <div class="rows">${emCasa.map((it) => `<div class="row item-c casa"><span class="grow">${esc(it.nome)}</span><span class="end num">${qtd(it)}</span>
-        <button class="btn txt" data-act="casa" data-k="${esc(it.chave)}" aria-label="Comprar ${esc(it.nome)}">Comprar</button></div>`).join("")}</div>` : "");
+        <button class="btn txt" data-act="casa" data-k="${esc(it.chave)}" data-v="tem" aria-label="Comprar ${esc(it.nome)}">Comprar</button></div>`).join("")}</div>` : "");
 
   const filtros = [["", "Família"], ...S.plano.pessoas.map((p) => [p.id, p.nome])];
   return `<div class="page compras">${topo("Compras", `${per.nome} · ${ddmm(per.de)} a ${ddmm(per.ate)}`)}
@@ -91,18 +147,15 @@ export function render() {
 export const acts = {
   "cmp-semana": (b) => { const n = b.dataset.n; sel = n === "tudo" || n.startsWith("m:") ? n : +n; rerender(); },
   "cmp-filtro": (b) => { filtro = b.dataset.p; rerender(); },
-  pegar: (b) => { log.toggle("shop", periodo().chave, "", b.dataset.k); },
+  pegar: (b) => { marcar(b.dataset.k, b.getAttribute("aria-pressed") === "true" ? "" : "1"); },
   casa: (b) => {
-    const per = periodo(), k = b.dataset.k;
-    if (estado(per.chave, k) === "casa") log.del("shop", per.chave, "", k);
-    else { log.set("shop", per.chave, "", k, "casa"); toast("Fora da lista: já tem em casa", () => log.del("shop", per.chave, "", k)); }
+    if (b.dataset.v) return void marcar(b.dataset.k, "");
+    toast("Fora da lista: já tem em casa", marcar(b.dataset.k, "casa"));
   },
   "cmp-trocas": () => { seguirTrocas = !seguirTrocas; LS.set("app_cmp_trocas", seguirTrocas); rerender(); }, // o clique global cancela o padrão: o valor vira aqui
   "cmp-limpar": () => {
-    const per = periodo();
-    const marcados = log.all("shop", (x) => x.day === per.chave && x.v !== "casa");
-    for (const r of marcados) log.del("shop", per.chave, "", r.k);
-    toast("Lista desmarcada", () => { for (const r of marcados) log.set("shop", per.chave, "", r.k, r.v); });
+    const voltar = [...document.querySelectorAll('.compras [data-act=pegar][aria-pressed="true"]')].map((b) => marcar(b.dataset.k, ""));
+    toast("Lista desmarcada", () => voltar.forEach((f) => f()));
   },
 };
 

@@ -665,6 +665,27 @@ test("refeição já marcada como 'comi' não é avisada (nem depois de adiar)",
   assert.equal(push.sent.length, 0);
 });
 
+test("trocou a opção: o lembrete diz o prato escolhido e a lista da Cesta leva os ingredientes dele", async () => {
+  const { call, cron, env } = setup();
+  const { ponteCompras } = await import("../src/pontes.js");
+  await call("POST", "/api/login", { password: "senha-forte-teste" });
+  const rafael = fakePhone("rafael"), hoje = localDate(Date.now(), TZ), plano = planoPara(hoje);
+  await call("PUT", "/api/devices/aparelho-rafael", { name: "S25", persons: ["rafael"], lead: 0, sub: rafael.sub, proativo: false });
+  await call("PUT", "/api/agua-cfg/rafael", { ligado: false });
+  plano.dias[0].refeicoes.rafael[0].alternativas = [{ titulo: "Salmão assado", kcal: 700, proteina: 40, itens: [["Salmão", 150, "g"], ["Batata", 200, "g"]] }];
+  assert.equal((await call("POST", "/api/plan", { plano, deviceId: "aparelho-rafael" })).status, 200);
+  const nomes = async () => (await ponteCompras(env, hoje, hoje)).itens.map((i) => i.nome).sort();
+  assert.deepEqual(await nomes(), ["Arroz", "Peito de frango"]);
+  await call("POST", "/api/log", { ops: [{ kind: "swap", day: hoje, person: "rafael", k: "1300-almoco", v: "1" }] });
+  assert.deepEqual(await nomes(), ["Batata", "Peito de frango", "Salmão"], "o frango que fica é o da Marina");
+  const push = interceptPush();
+  await cron(localToEpoch(hoje, "13:00", TZ));
+  push.restore();
+  const p = rafael.decrypt(push.sent[0].body);
+  assert.match(p.body, /Salmão/);
+  assert.doesNotMatch(p.body, /[Ff]rango/);
+});
+
 test("refeição pulada também não é avisada; contexto do Claude usa o plano que valia em cada dia", async () => {
   const { call, cron, env } = setup();
   await call("POST", "/api/login", { password: "senha-forte-teste" });
@@ -721,11 +742,12 @@ test("comida × sintoma, resultado dos testes e pergunta no dia da dose", async 
   assert.deepEqual(comidoNoDia(plano, datas[0], "rafael", (k, mid) => get(k, datas[0], mid)), ["Arroz", "Feijão carioca"]);
   // sintoma nos dias com feijão (1, 3, 5) e num sem (2, de manhã → conta para o dia 1)
   const sintomas = [["2026-11-01", "leve"], ["2026-11-03", "moderado"], ["2026-11-05", "forte"], ["2026-11-08", "leve"]].map(([day, nivel]) => ({ day, nivel, hora: "20:00" }));
-  const r = comidaXSintoma(plano, "rafael", get, sintomas, "2026-11-08");
+  const r = comidaXSintoma(plano, "rafael", get, sintomas, "2026-11-08", datas);
   assert.equal(r[0].alimento, "Feijão carioca");
   assert.deepEqual([r[0].dias, r[0].comSintoma, r[0].semEle, r[0].semEleComSintoma], [4, 3, 4, 1]);
   assert.ok(!r.some((x) => x.alimento === "Arroz"), "comido todo dia não diferencia");
-  assert.deepEqual(comidaXSintoma(plano, "rafael", get, [], "2026-11-08"), [], "sem sintoma, sem padrão");
+  assert.deepEqual(comidaXSintoma(plano, "rafael", get, [], "2026-11-08", datas), [], "sem sintoma, sem padrão");
+  assert.deepEqual(comidaXSintoma(plano, "rafael", get, sintomas, "2026-11-08", []), [], "dia em que ninguém perguntou não vale como dia sem sintoma");
 
   assert.equal(veredito(["ok", "ok", "ok"], 3), "passou");
   assert.equal(veredito(["ok", "leve", "ok"], 3), "leve");
@@ -832,11 +854,15 @@ test("custo da dieta com os preços da Cesta", async () => {
 });
 
 test("água: esperado, atraso e quando avisar (sem virar ruído)", async () => {
-  const { esperadoAgora, avisoDeAgua, cfgAgua } = await import("../src/agua.js");
+  const { acordado, esperadoAgora, avisoDeAgua, cfgAgua } = await import("../src/agua.js");
   const cfg = cfgAgua(null);
   assert.deepEqual(cfg, { ligado: true, acorda: "07:00", dorme: "22:00" }, "padrão 7–22, ligado");
   assert.deepEqual(cfgAgua({ ligado: false, acorda: "25:00", dorme: "06:00" }), { ligado: false, acorda: "07:00", dorme: "22:00" }, "hora inválida cai no padrão");
-  assert.deepEqual(cfgAgua({ acorda: "23:00", dorme: "08:00" }), { ligado: true, acorda: "07:00", dorme: "22:00" }, "acorda depois de dormir cai no padrão");
+  assert.deepEqual(cfgAgua({ acorda: "08:00", dorme: "08:00" }), { ligado: true, acorda: "07:00", dorme: "22:00" }, "janela vazia cai no padrão");
+  const coruja = cfgAgua({ acorda: "08:00", dorme: "00:30" });
+  assert.equal(coruja.dorme, "00:30", "dormir depois da meia-noite vale");
+  assert.equal(esperadoAgora(3200, coruja, "16:00"), 1600, "a meta vai até a meia-noite");
+  assert.deepEqual([acordado(coruja, "23:30"), acordado(coruja, "00:10"), acordado(coruja, "07:59")], [true, false, false], "depois da meia-noite é a conta do dia novo: não avisa");
   assert.equal(esperadoAgora(3000, cfg, "13:00"), 1200);
   assert.equal(esperadoAgora(3000, cfg, "06:00"), 0);
   assert.equal(esperadoAgora(3000, cfg, "23:00"), 3000);
