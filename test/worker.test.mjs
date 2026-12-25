@@ -424,7 +424,7 @@ test("conector do Claude (MCP): contexto, rascunho em partes, validar e publicar
   // um feedback e um peso aparecem no contexto
   const hoje = localDate(Date.now(), TZ);
   await call("POST", "/api/log", { ops: [{ kind: "feedback", day: hoje, person: "rafael", k: "dia", v: JSON.stringify({ energia: 4, nota: "bem" }) }, { kind: "weight", day: hoje, person: "rafael", v: "83.5" }] });
-  const c = (await tool("contexto_da_familia")).dado;
+  const c = (await tool("contexto_da_familia", { detalhes: ["tudo"] })).dado;
   assert.equal(c.feedbackDiario[0].energia, 4);
   assert.deepEqual(c.pesos.rafael, [[hoje, 83.5]]);
 
@@ -459,6 +459,15 @@ test("conector do Claude (MCP): contexto, rascunho em partes, validar e publicar
   assert.deepEqual((await tool("adicionar_dias", { dias: [mudado] })).dado, { diasNoRascunho: dias.length, faltam: [], erros: [] });
   assert.equal((await tool("publicar_rascunho", { so_validar: false })).dado.publicado, true);
   assert.deepEqual((await tool("plano_atual")).dado, { ...ex, dias: [mudado, ...dias.slice(1)] });
+
+  // plano que aprende: item tirado 3 vezes seguidas volta como aviso ao validar
+  const nomeItem = ex.dias[0].refeicoes.rafael.find((m) => m.itens)?.itens[0][0], pid0 = "rafael", d0 = localDate(Date.now(), TZ);
+  const p3 = [1, 2, 3].map((n) => ({ data: addDays(d0, -n), refeicoes: { rafael: [{ hora: "13:00", nome: "Almoço", titulo: "Prato", kcal: 500, proteina: 30, itens: [[nomeItem, 100, "g"], ["Arroz", 50, "g"]] }] } }));
+  await call("POST", "/api/plan", { plano: { formato: "plano-familia/2", titulo: "T", pessoas: [{ id: pid0, nome: "Rafael", metas: { kcal: 500 } }], dias: p3 } });
+  await call("POST", "/api/log", { ops: p3.flatMap((d) => [{ kind: "eaten", day: d.data, person: pid0, k: "1300-almoco", v: "1" }, { kind: "partial", day: d.data, person: pid0, k: "1300-almoco", v: JSON.stringify({ fora: [nomeItem] }) }]) });
+  await tool("iniciar_rascunho", { cabecalho: { ...cab, dias } });
+  const aprende = (await tool("publicar_rascunho", { so_validar: true })).dado;
+  assert.ok(aprende.avisos.some((x) => x.includes(`Rafael tirou "${nomeItem}" em 3 de 3 refeições`)), JSON.stringify(aprende.avisos));
 
   // trocar o endereço invalida o anterior
   await call("POST", "/api/mcp");
@@ -1038,7 +1047,7 @@ test("tratamento: rotas validadas, 'Tomei' no lembrete da refeição e o Claude 
   await call("POST", "/api/log", { ops: [p.doses[0], { kind: "sideeffect", day: hoje, person: "rafael", k: "e1", v: JSON.stringify({ texto: "enjoo leve" }) }] });
   const { body } = await call("GET", "/api/mcp");
   const res = await worker.fetch(new Request("https://app.test" + new URL(body.url).pathname, { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "contexto_da_familia", arguments: {} } }) }), env, { waitUntil() {} });
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "contexto_da_familia", arguments: { detalhes: ["tudo"] } } }) }), env, { waitUntil() {} });
   const c = JSON.parse((await res.json()).result.content[0].text);
   assert.equal(c.tratamentos.rafael.nome, "Berberina + alicina");
   assert.deepEqual(c.dosesTomadas.map((d) => d.dose), ["b1"]);
@@ -1126,7 +1135,7 @@ test("diário no servidor: fechamentos no contexto, gravar_analise (validar ante
   };
   // com plano no ar e peso anotado (o caso real da família), a tendência entra no contexto
   await call("POST", "/api/log", { ops: [{ kind: "weight", day: hoje, person: "rafael", v: "83.5" }] });
-  const c = (await tool("contexto_da_familia")).dado;
+  const c = (await tool("contexto_da_familia", { detalhes: ["tudo"] })).dado;
   assert.deepEqual(c.tendenciaDePeso, { rafael: { mediaDe7Dias: 83.5, kgPorSemana: null } });
   assert.equal(c.fechamentosDoDia[0].energia, 4);
   assert.equal(c.fechamentosDaSemana[0].texto, "semana boa");
@@ -1137,7 +1146,7 @@ test("diário no servidor: fechamentos no contexto, gravar_analise (validar ante
   await call("POST", "/api/plan", { plano: planoPara(hoje) }); // o atual volta a ser o mais novo
   await call("POST", "/api/log", { ops: [{ kind: "eaten", day: antes, person: "rafael", k: "1300-almoco", v: "1" },
     { kind: "day", day: antes, person: "rafael", k: "", v: JSON.stringify({ humor: "mal" }) }] });
-  const velho = (await tool("contexto_da_familia", { de: antes, ate: antes })).dado;
+  const velho = (await tool("contexto_da_familia", { de: antes, ate: antes, detalhes: ["tudo"] })).dado;
   assert.deepEqual(velho.periodoAnalisado, { de: antes, ate: antes });
   assert.deepEqual(velho.fechamentosDoDia.map((f) => f.dia), [antes], "o dia de hoje fica fora do período");
   assert.deepEqual(velho.adesao.rafael, { refeicoesPlanejadas: 1, marcadasComoFeitas: 1, percentual: 100, diasDoPlano: 1, diasComRegistro: 1,
@@ -1151,6 +1160,17 @@ test("diário no servidor: fechamentos no contexto, gravar_analise (validar ante
   await call("POST", "/api/log", { ops: ["0730-cafe", "1000-lanche", "1600-lanche"].map((k) => ({ kind: "eaten", day: hoje, person: "marina", k, v: "1" })) });
   assert.equal((await tool("contexto_da_familia", { de: hoje, ate: hoje })).dado.adesao.marina.marcadasEmLote, 3);
   assert.equal((await tool("contexto_da_familia", { de: hoje, ate: antes })).erro, true, "de depois de ate é recusado");
+  // sem pedir detalhes vem o resumo por dia, e as listas só com o nome e a quantidade
+  await call("POST", "/api/log", { ops: [{ kind: "symptom", day: antes, person: "rafael", k: "1", v: JSON.stringify({ tipo: "gases", intensidade: "forte", hora: "10:00" }) }] });
+  const leve = (await tool("contexto_da_familia", { de: antes, ate: antes })).dado;
+  assert.equal(leve.fechamentosDoDia, undefined);
+  assert.deepEqual([leve.detalhesDisponiveis.fechamentosDoDia, leve.detalhesDisponiveis.diarioDeSintomas], [1, 1]);
+  assert.deepEqual(leve.resumoPorDia.rafael, [{ dia: antes, refeicoes: "1 comidas, 1 marcadas de 1", kcal: 700, proteina: 40, humor: "mal", sintomasAnotados: ["Gases (forte)"] }]);
+  assert.equal(leve.resumoPorDia.marina, undefined, "sem registro, sem linha");
+  assert.deepEqual(leve.mediaDeConsumo.marina, { kcalPorDia: 0, proteinaPorDia: 0, refeicoesMarcadas: "0%", dias: 1, diasComCaloriaFaltando: 0 });
+  assert.equal(leve.mediaDeConsumo.rafael.refeicoesMarcadas, "100%");
+  assert.equal((await tool("contexto_da_familia", { detalhes: ["fechamentosDoDia"], de: antes, ate: antes })).dado.fechamentosDoDia.length, 1);
+  assert.equal((await tool("contexto_da_familia", { detalhes: ["xpto"] })).erro, true);
   const a = { pessoa: "rafael", titulo: "Semana de 16/11", texto: "Água melhorou; gases caíram nos dias sem feijão." };
   const v = await tool("gravar_analise", { ...a, so_validar: true });
   assert.equal(v.erro, false);

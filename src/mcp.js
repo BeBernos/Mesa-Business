@@ -7,20 +7,20 @@ const VERSOES = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
 export const INSTRUCOES = `Este conector é a Mesa, o app de dieta da família (Rafael, Marina e Theo).
 Para montar o plano novo:
-1. Chame contexto_da_familia (feedback, peso, adesão, testes, diário) e, se for continuar o plano, plano_atual (plano grande: primeiro sem_dias, depois os dias com de/ate).
+1. Chame contexto_da_familia (vem o resumo por dia; peça em "detalhes" só as listas de que precisar) e, se for continuar o plano, plano_atual (plano grande: primeiro sem_dias, depois os dias com de/ate).
 2. Chame formato_do_plano para ver as regras e um exemplo válido.
 3. iniciar_rascunho com o cabeçalho (sem "dias"), depois adicionar_dias em blocos de até 7 dias.
 4. publicar_rascunho com so_validar=true, mostre o resumo ao Rafael e só publique (so_validar=false) depois que ele confirmar.
 Para corrigir só uma parte do plano em vigor: iniciar_rascunho com do_plano_atual=true, adicionar_dias só com os dias que mudam (cada dia inteiro) e o passo 4.
 Ao publicar, os celulares da família são avisados na hora.
-Para analisar a semana, a semana passada, o mês (ou o tratamento): contexto_da_familia com de/ate do período (fechamentosDoDia, fechamentosDaSemana, tratamentos, dosesTomadas, analisesAnteriores),
+Para analisar a semana, a semana passada, o mês (ou o tratamento): contexto_da_familia com de/ate do período e detalhes: ["analisesAnteriores"] (e mais listas só se o resumoPorDia não bastar),
 depois gravar_analise (pessoa = rafael, marina, theo ou "familia" para a família toda) com so_validar=true; mostre o texto ao Rafael e grave (so_validar=false) depois que ele confirmar — a análise aparece no Diário do app.
 Ideias e problemas que a família escreveu sobre o app: ideias_do_app; para responder, responder_ideia com so_validar=true e grave depois do "sim" do Rafael.`;
 
 export const REGRAS = `Formato "plano-familia/2" (JSON). Regras:
 - Tratamento (fora do plano, cadastrado no app por pessoa): no contexto vem em "tratamentos" (nome, início, dias, doses com "quando" = refeição ou HH:MM), "dosesTomadas" e "efeitosColaterais". O "diarioDeSintomas" traz {tipo, intensidade, hora, texto} (registros antigos: {texto, nivel}); tipos sangue/peso/febre/dornoite são sinais de alerta. Use isso para ajustar a dieta e, se for o caso, sugerir estender, parar ou começar a reintrodução — sem prescrever remédio.
 - Datas AAAA-MM-DD, horas HH:MM (24h, São Paulo). Um item de "dias" para cada data de "inicio" a "fim".
-- Pessoas com ids fixos: rafael, marina, theo. "metas.kcal" por tipo de dia ({"T":2400,"D":2200}) ou um número; "metas.agua" (ml por dia) é opcional — sem ela, a Mesa usa 35 ml/kg. "crianca": true (opcional; o Theo já é) troca as calorias por "comeu bem / pouco / recusou" — no contexto vem como aceitacaoCrianca.
+- Pessoas com ids fixos: rafael, marina, theo. "metas.kcal" por tipo de dia ({"T":2400,"D":2200}) ou um número; "metas.agua" (ml por dia) é opcional — sem ela, a Mesa usa 35 ml/kg. Ponha a meta final: acima de 2.250 ml a Mesa sobe sozinha, em degraus de 250 ml. "crianca": true (opcional; o Theo já é) troca as calorias por "comeu bem / pouco / recusou" — no contexto vem como aceitacaoCrianca.
 - "alergias": ["ovo"] em cada pessoa que tem alergia (Theo: sempre). A Mesa confere título, itens, opções e notas do prato da pessoa e BARRA a publicação se o alimento aparecer, também em comida que o leva (ovo: maionese, panetone, rabanada, omelete, pudim…). Se a receita dela não leva, escreva "sem ovo" na observação do item ("Pão de hambúrguer", 1, "un", "sem ovo").
 - Sintoma é sempre de 0 a 3 (0 nada, 1 leve, 2 médio, 3 forte), a escala que a pessoa vê no app: use-a em critério de teste, notas e avisos. Nunca 0 a 10. O app só libera "Pode começar o teste" com inchaço 0 ou 1 nos últimos 5 fechamentos.
 - Item de refeição: ["Nome", quantidade, "unidade"] ou ["Nome", qtd, "unid", "obs"]; unidades g, ml ou un; SEMPRE peso cru.
@@ -35,6 +35,7 @@ export const REGRAS = `Formato "plano-familia/2" (JSON). Regras:
 - Todo nome de item deve estar em compras.categorias (Açougue, Hortifruti, Laticínios, Padaria, Mercearia, Congelados, Suplementos).
 - Carnes (Açougue): a família compra só na Swift da região do CEP 01000-000, que vende por peça ou em pacotes (500 g, 1 kg), não por grama como açougue. Monte a proteína do plano pelo que a Swift dessa região vende: some a carne da semana e feche em embalagens inteiras (diga quantos pacotes e de quanto), escolhendo cortes e porções que aproveitem o pacote aberto, sem sobra perdida.
 - Uma saída por semana já planejada para a família, num almoço ou jantar de sexta a domingo (salvo se o Rafael pedir diferente): "titulo" "Saída em família", itens do que pedir com a porção de cada um (ex.: pizza, 2 fatias, e salada) e uma "nota" curta de como escolher. As kcal da saída entram na conta do dia. Nada de caloria para o Theo. O que a família come fora vem em refeicoesComidasEmParte ("outra").
+- Plano de até 3 semanas, ou com uma revisão marcada no meio. publicar_rascunho com so_validar=true avisa o que o plano repete do que já não deu certo (item sempre tirado, prato recusado, falta de familia): resolva ou explique ao Rafael.
 - Item que a pessoa sempre tira não volta: em "itensTirados" do contexto, o que ela tirou em um terço das vezes ou mais sai do próximo plano ou é trocado por outro que cumpra o mesmo papel (ex.: salada de folhas por legume cozido). Refaça a soma do dia sem ele.
 - Teste de reintrodução: o alimento entra como item da refeição do dia, aparece em "testes" e num "avisos" do dia.
 - Textos (notas, avisos, regras): parágrafos curtos, **negrito** no essencial, sem HTML. notas.secao: "saude" (Diário da

@@ -3,6 +3,18 @@
 
 export const NOVIDADES = [
   {
+    versao: "3.1.0", data: "2026-12-25", titulo: "A Hoje mais curta, a água em degraus e o gasto de verdade",
+    itens: [
+      "**Hoje mais curta:** anéis, calorias, macros e água agora ficam numa linha só. O que o plano diz do dia vem num cartão só, sem repetir, e as regras do plano ficam recolhidas.",
+      "**Água em degraus:** a partir de 26/12, a meta de 3 L começa em 2,25 L e sobe 250 ml quando a meta do dia foi batida em 5 de 7 dias. O lembrete cobra a meta do dia, não a final.",
+      "**Seu gasto real de calorias** (Diário → Peso): a conta de quanto o corpo gasta, pelo que você comeu e pelo que o peso fez em 4 semanas. Até lá, a Mesa mostra o que falta anotar.",
+      "**Abre mais rápido:** os arquivos do app chegam de uma vez, e não em fila.",
+      "**O plano aprende:** antes de publicar, a Mesa avisa se ele repete o que alguém sempre tira ou o que o Theo não quis, e se é longo demais sem uma revisão no meio.",
+      "**Para o Claude:** um resumo por dia, com a média junto da parte das refeições marcada, e o detalhe só quando ele pede.",
+      "**Celular mais leve:** o que passou de 4 meses sai do celular (fica guardado no servidor), e a Mesa avisa se faltar espaço.",
+    ],
+  },
+  {
     versao: "3.0.24", data: "2026-12-25", titulo: "A alergia do Theo conferida, e contas em que dá para confiar",
     itens: [
       "**Alergia:** um plano com ovo no prato do Theo (ou com algo que leva ovo, como maionese e panetone) não é mais aceito. Em “Comemos fora”, a Mesa avisa antes de anotar para ele.",

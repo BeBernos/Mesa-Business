@@ -151,7 +151,7 @@ async function apagarDigitais(env, device) {
 async function readLog(env, since) {
   const d = await db(env);
   const floor = since > 0 ? since : Date.now() - 400 * 864e5;
-  const { results } = await d.prepare(`SELECT kind, day, person, k, v, deleted, updated, by FROM log WHERE updated >= ? ORDER BY updated LIMIT 5000`).bind(floor).all();
+  const { results } = await d.prepare(`SELECT kind, day, person, k, v, deleted, updated, by FROM log WHERE updated >= ?${since > 0 ? "" : " AND deleted = 0"} ORDER BY updated LIMIT 5000`).bind(floor).all();
   return json({ now: Date.now(), rows: results });
 }
 

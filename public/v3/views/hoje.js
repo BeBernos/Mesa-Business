@@ -1,6 +1,6 @@
 // Hoje: um dia = uma linha do tempo. Anéis, garrafa, macros, avisos do dia, refeições (tocar no corpo abre a ficha,
 // tocar no círculo marca, segurar abre as ações), preparo e regras. Grava pelas regras de js/acoes.js.
-import { S, hoje, agoraMin, minDe, resumoDia, diaAberto, planoDe, comeu, marcada, pesoRecente, rerender, futuro, AVISO_FUTURO } from "../../js/state.js";
+import { S, hoje, agoraMin, minDe, resumoDia, diaAberto, planoDe, comeu, marcada, metaAguaDe, rerender, futuro, AVISO_FUTURO } from "../../js/state.js";
 import { log, LS } from "../../js/sync.js";
 import { md, negrito } from "../../js/ui.js";
 import { foto, restaurar, alternarComi, alternarPulei, somarAgua } from "../../js/acoes.js";
@@ -11,8 +11,9 @@ import { dosesDoDia, diaDoTratamento, lerSintoma, alertasRecentes, REFEICOES } f
 import { tratamentoAtivo, tratamentoDe, guardarTrat } from "./mais.js";
 import { analisesComFamilia, semanaAFechar, cartaoTeste } from "./diario.js";
 import { api } from "../../js/sync.js";
-import { diaDe, DIAS_SEMANA, DIAS_LONGOS, MESES, diaSemana, somaDias, difDias, fmtQtd, metaAgua, horaPeloPulse, testesDoDia, destaqueDe } from "../../js/plan.js";
-import { esc, icon, aneis, garrafa, macros, dias, refeicao, cartaoDaVez, linhaDoTempo, toast, topo, abrirFolha, fecharFolha, nota } from "../ui.js";
+import { DEGRAUS } from "../../js/metas.js";
+import { diaDe, DIAS_SEMANA, DIAS_LONGOS, MESES, diaSemana, somaDias, difDias, fmtQtd, horaPeloPulse, testesDoDia, destaqueDe, slug } from "../../js/plan.js";
+import { esc, icon, aneis, garrafa, litros, dias, refeicao, cartaoDaVez, linhaDoTempo, toast, topo, abrirFolha, fecharFolha, nota } from "../ui.js";
 import { abrirFicha } from "./ficha.js";
 import { cartaoCozinhar } from "./cozinha.js";
 import { abrirOutra } from "./outra.js";
@@ -32,12 +33,18 @@ function semana() {
     .map((d) => ({ data: d, rotulo: cap(DIAS_SEMANA[diaSemana(d)].slice(0, 3).toLowerCase()), n: +d.slice(8, 10), past: d < h }));
 }
 
-/** Dias seguidos com a água na meta, até o dia aberto (ele conta se já bateu). */
-function sequenciaAgua(meta) {
-  const bateu = (d) => Number(log.get("water", d, S.pessoa)?.v || 0) >= meta;
+/** Dias seguidos com a água na meta do dia, até o dia aberto (ele conta se já bateu). */
+function sequenciaAgua() {
+  const bateu = (d) => Number(log.get("water", d, S.pessoa)?.v || 0) >= metaAguaDe(S.pessoa, d).ml;
   let n = bateu(S.data) ? 1 : 0;
   for (let i = 1; i < 90 && bateu(somaDias(S.data, -i)); i++) n++;
   return n;
+}
+
+/** Tira os vazios e o texto que outro já diz (sem ligar para maiúscula, acento e pontuação). */
+function semRepetir(textos) {
+  const l = textos.filter(Boolean), nu = (t) => ` ${slug(t).replaceAll("-", " ")} `;
+  return l.filter((t, i) => !l.some((o, j) => j !== i && nu(o).includes(nu(t)) && (nu(o) !== nu(t) || j < i)));
 }
 
 const aviso = (corpo, tom = "") => `<div class="glass card aviso-dia ${tom}">${corpo}</div>`;
@@ -94,11 +101,13 @@ function cartaoTratamento() {
 function avisosDoDia(r, p, futuro) {
   const out = [alertaMedico(), cartaoAnalise(), fecharDiaOuSemana(p, futuro), cartaoTratamento(), S.data === hoje() ? cartaoTeste(S.pessoa, 7) : "", proximoPlano()];
   if (p.crianca && p.restricoes.length) out.push(`<div class="balao-urso">${urso("oi", 44)}<div class="balao"><b>${esc(p.restricoes.join(" · "))}</b><br>Vale para tudo o que ${esc(p.nome)} comer, também fora do plano.</div></div>`);
-  const ctx = r.dia.contexto[S.pessoa];
-  if (ctx) out.push(aviso(esc(ctx)));
-  const destaque = destaqueDe(r.dia.destaque, testesDoDia(S.plano, S.data, S.pessoa).length > 0);
-  if (destaque) out.push(aviso(esc(destaque)));
-  for (const a of r.dia.avisos.filter((a) => !a.pessoa || a.pessoa === S.pessoa)) out.push(aviso(`${a.titulo ? `<b>${esc(a.titulo)}</b>` : ""}${md(a.texto)}`, a.tom === "alerta" ? "alerta" : ""));
+  const agua = p.crianca || futuro ? {} : metaAguaDe(S.pessoa, S.data);
+  if (agua.subiu) out.push(aviso(`<b>A meta de água subiu para ${litros(agua.ml)} L.</b> Você bateu a anterior em ${DEGRAUS.precisa} de ${DEGRAUS.dias} dias. O caminho vai até ${litros(agua.final)} L.`));
+  // o que o plano diz do dia vai num cartão só; uma frase que já está dentro da outra ("Natal" em "Natal · férias") não repete
+  const curtos = semRepetir([r.dia.contexto[S.pessoa], destaqueDe(r.dia.destaque, testesDoDia(S.plano, S.data, S.pessoa).length > 0)]);
+  const doDia = r.dia.avisos.filter((a) => !a.pessoa || a.pessoa === S.pessoa);
+  if (curtos.length || doDia.length) out.push(aviso([curtos.length ? `<div>${esc(curtos.join(" · "))}</div>` : "",
+    ...doDia.map((a) => `<div>${a.titulo ? `<b>${esc(a.titulo)}</b>` : ""}${md(a.texto)}</div>`)].join(""), doDia.some((a) => a.tom === "alerta") ? "alerta" : ""));
   if (!r.dia.avisos.length) for (const { teste, dose } of testesDoDia(S.plano, S.data, S.pessoa)) {
     out.push(aviso(`<b>Teste · ${esc(teste.alimento || teste.grupo)} · dose ${dose.n}/${teste.doses.length}</b><br>${negrito(dose.texto || dose.quantidade)}`, "alerta"));
   }
@@ -155,14 +164,12 @@ export function render() {
   if (!r.dia) return `<div class="page">${topo(titulo, sub)}${dias(semana(), S.data)}<p class="muted">Sem cardápio para este dia.</p></div>`;
 
   const ml = Number(log.get("water", S.data, S.pessoa)?.v || 0);
-  const metaMl = metaAgua(S.plano, S.pessoa, pesoRecente(S.pessoa));
+  const agua = metaAguaDe(S.pessoa, S.data);
   const base = futuro ? r.plano : r.feito;
-  const painel = crianca ? "" : `<div class="top2 ${futuro ? "so" : ""}">${aneis({ kcal: base.kcal, metaKcal: r.meta.kcal, prot: base.proteina, metaProt: r.meta.proteina,
-      carbo: base.carbo, metaCarbo: r.plano.carbo, gord: base.gordura, metaGord: r.plano.gordura, rotulo: futuro ? "kcal no plano" : "" })}
-      ${futuro ? "" : garrafa({ ml, meta: metaMl })}</div>
-    ${(() => { const n = futuro ? 0 : sequenciaAgua(metaMl); return n >= 3 ? `<div class="hoje-agua">${icon("droplet", "sm")}${n} dias seguidos na meta da água</div>` : ""; })()}
-    ${!futuro && r.incompleto.length ? `<p class="muted">Total incompleto: falta a caloria de ${esc(r.incompleto.join(", "))}.</p>` : ""}
-    ${macros({ feito: base, meta: { proteina: r.meta.proteina, carbo: r.plano.carbo, gordura: r.plano.gordura } })}`;
+  const painel = crianca ? "" : `${aneis({ kcal: base.kcal, metaKcal: r.meta.kcal, prot: base.proteina, metaProt: r.meta.proteina,
+      carbo: base.carbo, metaCarbo: r.plano.carbo, gord: base.gordura, metaGord: r.plano.gordura, rotulo: futuro ? "kcal no plano" : "", agua: futuro ? "" : garrafa({ ml, meta: agua.ml }) })}
+    ${(() => { const n = futuro ? 0 : sequenciaAgua(); return n >= 3 ? `<div class="hoje-agua">${icon("droplet", "sm")}${n} dias seguidos na meta da água</div>` : ""; })()}
+    ${!futuro && r.incompleto.length ? `<p class="muted">Total incompleto: falta a caloria de ${esc(r.incompleto.join(", "))}.</p>` : ""}`;
 
   const tv = estadoTrava();
   const refs = visiveis(tv, r.refeicoes);
@@ -198,7 +205,7 @@ export function render() {
   }
   linha.sort((a, b) => (a.hora < b.hora ? -1 : a.hora > b.hora ? 1 : a.ordem - b.ordem));
   const preparo = r.dia.preparo.length ? `<button class="row glass" data-act="preparo" style="margin-top:.75rem;border-radius:1rem">${icon("chef-hat")}<span class="grow"><div>Preparo de hoje</div><div class="sub">${r.dia.preparo.length} passos · modo cozinha</div></span>${icon("chevron-right")}</button>` : "";
-  const regras = !crianca && S.plano.regras.length ? `<div class="sec" style="margin-top:1.25rem"><span>Regras do plano</span></div><div class="regras">${S.plano.regras.map((t) => `<div class="nota-regra">${md(t)}</div>`).join("")}</div>` : "";
+  const regras = !crianca && S.plano.regras.length ? `<details class="nota-plano regras-dia"><summary>Regras do plano (${S.plano.regras.length})</summary><div class="regras">${S.plano.regras.map((t) => `<div class="nota-regra">${md(t)}</div>`).join("")}</div></details>` : "";
 
   // no computador: duas colunas (painel e avisos | linha do tempo); no celular, uma embaixo da outra
   return `${crianca ? ceu() : ""}<div class="page hoje-pc"><div class="col-a">${topo(titulo, sub, crianca ? urso("oi", 52) : "")}${dias(semana(), S.data)}${painel}

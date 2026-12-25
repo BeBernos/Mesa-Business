@@ -1,6 +1,6 @@
 // Catálogo dos componentes (/v3/#catalogo), com o dia fictício da referência — serve para conferir a pele
 // contra docs/design/mesa-3-orbita.html sem depender de plano. Não grava nada no registro.
-import { esc, aneis, garrafa, macros, dias, avatares, refeicao, cartaoDaVez, linhaDoTempo, nota, abrirFolha, fecharFolha, toast, icon } from "../ui.js";
+import { esc, aneis, garrafa, dias, avatares, refeicao, cartaoDaVez, linhaDoTempo, nota, abrirFolha, fecharFolha, toast, icon } from "../ui.js";
 import { rerender } from "../../js/state.js";
 import { urso, boneco } from "../desenhos.js";
 
@@ -27,11 +27,10 @@ export function render() {
     <h2>Topo e dias</h2>
     <header class="hi"><div><small>Quarta, 18 nov · treino 18:00</small><h1>Bom dia, Rafael</h1></div>${avatares(PESSOAS, "rafael")}</header>
     ${dias(DIAS, C.dia).replace(/data-act="dia"/g, 'data-act="cat-dia"')}
-    <h2>Anéis + garrafa</h2>
-    <div class="top2">${aneis({ kcal: feito.kcal, metaKcal: META.kcal, prot: feito.proteina, metaProt: META.proteina, chave: "cat" })}${garrafa({ ml: C.ml, meta: META.agua, chave: "cat", act: "cat-agua" })}</div>
-    ${macros({ feito, meta: META, chave: "cat" })}
-    <h2>Número sempre no centro</h2>
-    <div class="lado">${aneis({ kcal: 520, metaKcal: 2200, prot: 38, metaProt: 160, chave: "c1" })}${aneis({ kcal: 1940, metaKcal: 2200, prot: 150, metaProt: 160, chave: "c2" })}</div>
+    <h2>Painel numa linha: anéis, macros e garrafa</h2>
+    ${aneis({ kcal: feito.kcal, metaKcal: META.kcal, prot: feito.proteina, metaProt: META.proteina, carbo: feito.carbo, metaCarbo: META.carbo, gord: feito.gordura, metaGord: META.gordura, chave: "cat", agua: garrafa({ ml: C.ml, meta: META.agua, chave: "cat", act: "cat-agua" }) })}
+    <h2>Só kcal e proteína</h2>
+    ${aneis({ kcal: 1940, metaKcal: 2200, prot: 150, metaProt: 160, chave: "c2" })}
     <h2>Linha do tempo · cartão da vez</h2>
     <div class="sec"><span>Refeições</span><span>${C.comeu.size} de ${MEALS.length}</span></div>
     ${linhaDoTempo(tl).replace(/data-act="comi"/g, 'data-act="cat-comi"')}

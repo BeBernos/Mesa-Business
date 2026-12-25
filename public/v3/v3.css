@@ -68,22 +68,21 @@ svg.i.sm { width: 1rem; height: 1rem; }
 .days .past b::after { content: ""; position: absolute; bottom: -5px; width: 3px; height: 3px; border-radius: 50%; background: var(--ac); }
 
 /* ---------- anéis + garrafa ---------- */
-.top2 { display: grid; grid-template-columns: minmax(0, 1fr) 4.625rem; gap: .875rem; align-items: center; margin-bottom: 1rem; }
-.rings { position: relative; width: 100%; aspect-ratio: 1; max-width: 12.5rem; justify-self: center; }
+.painel { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-bottom: 1rem; }
+.painel .lidos { flex: 1 1 7.25rem; min-width: 0; display: flex; flex-direction: column; gap: .625rem; }
+.painel .big { font: 200 1.75rem/1 var(--num); letter-spacing: -.02em; }
+.painel .lidos > div > small { font-size: .72rem; color: var(--fg2); white-space: nowrap; }
+.rings { flex: none; width: 6rem; aspect-ratio: 1; }
 .rings svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-.rings circle { fill: none; stroke-width: 6; stroke-linecap: round; }
-.rings.quatro circle { stroke-width: 7; } /* quatro anéis: mais juntos, um pouco mais grossos */
-.rings.quatro .center .big { font-size: 1.5rem; }
+.rings circle { fill: none; stroke-width: 11; stroke-linecap: round; }
+.rings.quatro circle { stroke-width: 9; } /* quatro anéis: mais juntos */
 .rings .tr { stroke: rgba(255, 255, 255, .07); }
 .rings [data-anim] { stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--p, 0) * 100); transition: stroke-dashoffset 1s var(--ease); }
 .rings [data-v="0.0000"] { opacity: 0; } /* sem nada comido: a ponta redonda não vira um pontinho */
-.center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
-.center .big { font: 200 1.75rem/1 var(--num); letter-spacing: -.02em; }
-.center small { font-size: .68rem; color: var(--fg2); }
 .gtext { background: linear-gradient(90deg, #fff, var(--kcal2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
-.bottle { height: 9.375rem; border-radius: 1.375rem; position: relative; overflow: hidden; border: 1px solid rgba(77, 171, 247, .35); }
-.bottle .lab { position: absolute; inset: .625rem 0 auto; text-align: center; z-index: 2; font-size: .62rem; color: #fff; opacity: .9; }
+.bottle { flex: none; width: 4rem; height: 6rem; border-radius: 1.125rem; position: relative; overflow: hidden; border: 1px solid rgba(77, 171, 247, .35); }
+.bottle .lab { position: absolute; inset: .5rem 0 auto; text-align: center; z-index: 2; font-size: .62rem; color: #fff; opacity: .9; }
 .bottle .lab b { display: block; font: 400 1rem var(--num); }
 .wave { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--p, 0) * 100%); transition: height 1s var(--ease); background: linear-gradient(var(--agua2), var(--agua)); }
 .wave svg { position: absolute; top: -10px; left: 0; width: 200%; height: 14px; animation: wv 3.2s linear infinite; }
@@ -92,9 +91,11 @@ svg.i.sm { width: 1rem; height: 1rem; }
 @keyframes wv { to { transform: translateX(-50%); } }
 .plus { border: 0; border-radius: 50%; background: linear-gradient(150deg, var(--agua2), var(--agua)); color: #fff; display: grid; place-items: center; padding: 0; }
 .bottle .plus { position: absolute; left: 50%; bottom: .5rem; transform: translateX(-50%); z-index: 2; width: 1.875rem; height: 1.875rem; }
+.bottle .plus::after { content: ""; position: absolute; inset: -1.25rem -1rem -.5rem; } /* o dedo pega a metade de baixo da garrafa */
 
 /* ---------- macros: texto + linha de 2 px ---------- */
-.macro3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.25rem; padding: 0 2px; }
+.macro3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .625rem; }
+.painel .macro3 { grid-template-columns: repeat(3, auto); gap: .375rem; } /* no celular de 360 px os três nomes cabem no meio */
 .macro3 small { font-size: .66rem; color: var(--fg2); }
 .macro3 b { display: block; font: 400 .95rem var(--num); white-space: nowrap; }
 .macro3 i { display: block; height: 2px; border-radius: 9px; margin-top: .375rem; background: rgba(255, 255, 255, .06); overflow: hidden; }
@@ -219,7 +220,6 @@ dialog.folha::before { content: ""; display: block; width: 2.375rem; height: 4px
 
 /* ---------- catálogo ---------- */
 .cat h2 { font: 500 .72rem var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--fg3); margin: 1.75rem 0 .625rem; }
-.cat .lado { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .875rem; align-items: center; }
 
 /* ---------- entrada / destravar (tela de js/views/bloqueio.js): o prato se desenha, a digital no toque ---------- */
 .input { width: 100%; padding: .875rem 1rem; border-radius: .875rem; border: 1px solid var(--line-2); background: var(--glass-2); color: var(--fg); font: inherit; }
@@ -259,12 +259,12 @@ dialog.folha::before { content: ""; display: block; width: 2.375rem; height: 4px
 @media (prefers-reduced-motion: reduce) { .entrada *, .entrada *::before, .entrada *::after { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; } }
 
 /* ---------- avisos do dia, preparo, regras ---------- */
-.top2.so { grid-template-columns: minmax(0, 1fr); }
 .avisos { display: flex; flex-direction: column; gap: .5rem; margin-bottom: 1.125rem; }
 .avisos:empty { display: none; }
 .aviso-dia { font-size: .8rem; line-height: 1.5; color: var(--fg2); }
 .aviso-dia b { color: var(--fg); font-weight: 500; }
 .aviso-dia p { margin: .25rem 0 0; }
+.aviso-dia > div + div { margin-top: .5rem; }
 .aviso-dia.alerta { border-color: rgba(255, 157, 92, .35); }
 .lado-a-lado { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
 .regras { display: flex; flex-direction: column; gap: .375rem; font-size: .78rem; color: var(--fg2); }
@@ -432,6 +432,8 @@ textarea.input { resize: vertical; font: inherit; margin-top: .5rem; }
 .lote-qtd small { grid-column: 2; color: var(--fg3); font-size: .7rem; text-align: right; }
 details.nota-plano { border-bottom: 1px solid var(--line); padding: .625rem 0; }
 details.nota-plano summary { cursor: pointer; }
+.regras-dia { margin-top: 1.25rem; border-bottom: 0; font-size: .85rem; }
+.regras-dia .regras { margin-top: .625rem; }
 
 /* ---------- o que era da Saúde, no Diário ---------- */
 .peso-v { font: 300 1.75rem var(--num); }

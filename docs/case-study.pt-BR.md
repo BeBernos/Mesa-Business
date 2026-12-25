@@ -68,9 +68,14 @@ Quase tudo o que veio depois saiu de um mês de registros de verdade, e não de 
   dia, e o tipo que segue ignorado pausa sozinho.
 - **iPhone em pé de igualdade.** O iOS não mostra botões em notificações da web, então tocar no aviso abre uma folha com as
   mesmas respostas.
-- **O plano aprende o que a pessoa recusa.** O item tirado em um terço das refeições ou mais vai para a IA como algo a trocar.
+- **O plano aprende o que a pessoa recusa.** O item tirado em um terço das refeições ou mais vai para a IA como algo a trocar,
+  e a validação avisa se o rascunho trouxer de volta.
 - **Números honestos.** Caloria desconhecida aparece como "ou mais", o peso é lido pela tendência e não de um dia para o
   outro, e um plano novo não muda mais a leitura dos dias passados.
+- **Metas que partem de onde a pessoa está.** Uma meta de água distante virou escada: começa mais baixa e sobe um degrau
+  depois de cinco dias bons em sete. O app e o lembrete usam a mesma função.
+- **Abre mais rápido.** Os módulos chegavam nível por nível; pedir todos de uma vez cortou cerca de 30% da abertura numa rede
+  lenta simulada. Servir primeiro do cache não ganhou mais nada e arriscava misturar versões, então ficou de fora.
 - **Servidor mais firme.** Aparelhos e passkeys saíram de uma lista única no KV para uma linha cada no D1, porque dois celulares
   podiam desfazer a mudança um do outro; cada tipo de aviso falha sozinho; e o arquivo do servidor foi dividido por assunto.
 

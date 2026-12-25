@@ -45,8 +45,9 @@ firme: o que é de uma pessoa fica só na tela dessa pessoa.
 ## O que faz
 
 **Hoje** — uma linha do tempo por pessoa: a refeição da vez (*agora*; tocar em qualquer parte abre a ficha), o resto do
-dia, as doses do tratamento e os sintomas no horário. Quem marca por uma criança fecha o dia dos dois num toque, à noite. Quatro anéis — calorias, proteína, carbo e gordura — e a garrafa
-de água com a sequência de dias na meta. Se o plano chega sem carbo ou gordura, a Mesa estima pelos ingredientes
+dia, as doses do tratamento e os sintomas no horário. Quem marca por uma criança fecha o dia dos dois num toque, à noite. Numa linha só, os quatro anéis — calorias, proteína, carbo e
+gordura —, os números e a garrafa de água com a sequência de dias na meta; quem está longe da meta de água começa mais baixo e
+sobe de 250 em 250 ml, depois de bater a meta em 5 de 7 dias. Se o plano chega sem carbo ou gordura, a Mesa estima pelos ingredientes
 (conferido contra um mês de valores escritos pela IA: cerca de 5 g de diferença por refeição).
 
 **Ficha da refeição** — porções em peso cru e pronto, opções para trocar, "comi só parte" (desmarca o que sobrou) e
@@ -69,7 +70,8 @@ e mostra o custo vindo do app de mercado da família. A carne, planejada em gram
 vende: quantos pacotes ou qual peça, e quanto sobra.
 
 **Diário** — fechar o dia (energia, humor, sintomas) e a semana, padrões comida × sintoma, testes de reintrodução
-guiados, o peso vindo do app de treino, lido pela média de 7 dias e pela tendência da semana, e as análises escritas pelo
+guiados, o peso vindo do app de treino, lido pela média de 7 dias e pela tendência da semana, quantas calorias
+o corpo gasta de verdade (pelo que foi comido e pelo que o peso fez, só depois de quatro semanas bem anotadas), e as análises escritas pelo
 Claude — por pessoa ou da família, da semana ou do mês —, que se abrem sozinhas até serem lidas.
 
 **Visão da criança** — sem calorias: "comeu bem / pouco / recusou" em cada refeição, a alergia sempre à vista (plano com o
@@ -105,8 +107,8 @@ módulo só — [`public/js/plan.js`](public/js/plan.js) — entende o plano, e 
 <p align="center"><img src="docs/images/fluxo-pt.png" alt="O ciclo do mês: ler, montar, validar, publicar, viver, aprender" width="100%"></p>
 
 **O ciclo com a IA** — as ferramentas MCP deixam o Claude ler o mês (adesão, sobras, itens que a pessoa sempre tira, trocas,
-sintomas, testes, tendência do peso, água, treino, custo), escrever o plano em partes de 7 dias, validar com o mesmo motor que o app usa e publicar só depois do
-"sim" do usuário. Todos os celulares são avisados na hora em que ele publica.
+sintomas, testes, tendência do peso, água, treino, custo) num resumo curto por dia, pedindo o detalhe só quando precisa, escrever o plano em partes de 7 dias, validar com o mesmo motor que o app usa e publicar só depois do
+"sim" do usuário. A validação também avisa quando o rascunho repete o que alguém sempre tira ou o que a criança recusou. Todos os celulares são avisados na hora em que ele publica.
 
 ### Decisões de projeto
 

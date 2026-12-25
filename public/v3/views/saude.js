@@ -1,9 +1,10 @@
 // O que era da aba Saúde, agora dentro do Diário: peso (o oficial vem do Pulse), testes de reintrodução (deste plano e
 // de meses anteriores), comida × sintoma, sintomas anotados (com apagar), suplementos e cuidados, e as notas "para saber".
-import { S, hoje, rerender, diasVividos } from "../../js/state.js";
+import { S, hoje, rerender, diasVividos, resumoDia, marcada, diaAberto } from "../../js/state.js";
 import { log } from "../../js/sync.js";
 import { md } from "../../js/ui.js";
-import { comidaXSintoma, historicoTestes, veredito, VEREDITOS, notasDe, ddmm, difDias, tendenciaPeso, DIAS_SEMANA, diaSemana } from "../../js/plan.js";
+import { comidaXSintoma, historicoTestes, veredito, VEREDITOS, notasDe, ddmm, difDias, somaDias, tendenciaPeso, DIAS_SEMANA, diaSemana } from "../../js/plan.js";
+import { gastoReal } from "../../js/metas.js";
 import { lerSintoma } from "../../js/tratamento.js";
 import { sintomaDoFechamento, lerDia } from "../../js/diario.js";
 import { esc, icon, abrirFolha, fecharFolha, toast } from "../ui.js";
@@ -31,6 +32,20 @@ function linhaPeso(pts, serie) {
 const lerTendencia = (t) => (t.porSemana == null ? "A tendência aparece com 3 pesagens em pelo menos duas semanas."
   : `Tendência das últimas semanas: <b>${Math.abs(t.porSemana) < 0.1 ? "estável" : `${t.porSemana < 0 ? "cai" : "sobe"} ${kg(Math.abs(t.porSemana))} kg por semana`}</b>.`);
 
+/** Gasto real de calorias (js/metas.js): só para quem se pesa; antes de 4 semanas boas, diz o que falta. */
+function gasto(p, ps) {
+  const h = hoje();
+  const dias = Array.from({ length: 28 }, (_, i) => somaDias(h, -i - 1)).filter(diaAberto).map((d) => {
+    const r = resumoDia(d, p.id);
+    return { data: d, kcal: r.feito.kcal, bom: r.refeicoes.length > 0 && !r.incompleto.length && !log.get("checkin", d, p.id, "fuga") && r.refeicoes.every((m) => marcada(d, p.id, m.id)) };
+  });
+  const g = gastoReal(dias, ps, h), n = (v) => v.toLocaleString("pt-BR");
+  return `<div class="glass card" style="margin-top:.5rem">${g.pronto
+    ? `<div class="lado-a-lado"><b>Seu gasto real</b><b class="num">~${n(g.kcal)} kcal/dia</b></div><p class="muted" style="margin:.375rem 0 0">Entre ${n(g.kcal - g.margem)} e ${n(g.kcal + g.margem)}, pelo que você comeu em ${g.dias} dias completos e pelo que o peso fez em 4 semanas.</p>`
+    : `<b>Seu gasto real: ainda não dá para calcular</b><p class="muted" style="margin:.375rem 0 0">${g.oscila ? "O peso oscilou demais nas últimas 4 semanas. Pesar mais vezes, sempre de manhã, ajuda."
+      : `Nas últimas 4 semanas: ${g.dias} de ${g.precisaDias} dias com tudo marcado e ${g.pesagens} de ${g.precisaPesagens} pesagens.`}</p>`}</div>`;
+}
+
 export function secoesSaude(p) {
   const h = hoje();
   const ps = pesos(p), ult = ps[ps.length - 1], ant = ps[ps.length - 2];
@@ -39,7 +54,7 @@ export function secoesSaude(p) {
   const peso = `<div class="sec" style="margin-top:1.25rem"><span>Peso</span>${p.peso?.meta ? `<span>meta ${esc(p.peso.meta)}</span>` : ""}</div>
     <div class="glass card">${ult ? `<div class="lado-a-lado"><b class="num peso-v">${kg(ult[1])} kg</b><small class="muted">${delta == null ? "primeiro registro" : `${delta > 0 ? "+" : ""}${kg(delta)} kg desde ${ddmm(ant[0])}`} · ${ddmm(ult[0])}</small></div>${linhaPeso(ps.slice(-12), (t?.serie || []).slice(-12))}${t ? `<p class="muted" style="margin:.5rem 0 0">Média dos últimos 7 dias: <b class="num">${kg(t.media)} kg</b>. ${lerTendencia(t)}</p>` : ""}`
       : `<p class="muted" style="margin:0">Nenhum peso ainda. O Pulse manda o peso sozinho; dá para anotar aqui também.</p>`}
-      <button class="btn" data-act="peso" style="margin-top:.625rem">${icon("scale", "sm")}Registrar peso</button></div>`;
+      <button class="btn" data-act="peso" style="margin-top:.625rem">${icon("scale", "sm")}Registrar peso</button></div>${!p.crianca && log.all("weight", (x) => x.person === p.id).length ? gasto(p, ps) : ""}`;
 
   const testes = S.plano.testes.filter((t) => !t.pessoa || t.pessoa === p.id);
   const chave = (t, d) => `${t.alimento || t.grupo}-${d.n}`;

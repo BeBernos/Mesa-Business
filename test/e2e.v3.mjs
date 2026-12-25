@@ -296,6 +296,7 @@ if (await p.isVisible("dialog.folha >> text=Antes de ver amanhã")) {
 } else console.log("· sem refeição passada sem marcar agora: pergunta de amanhã não testada nesta hora");
 ok((await dia()) === amanha, "deslizar para a esquerda vai ao dia seguinte");
 ok((await p.isVisible("text=Planejado")) && !(await p.isVisible(".bottle")) && !(await p.isVisible(".now")), "dia futuro: planejado, sem garrafa nem cartão da vez");
+ok(await p.evaluate(() => { const d = document.querySelector("details.regras-dia"); return d && !d.open; }), "as regras do plano ficam recolhidas");
 await shot("v3-12-amanha");
 const eatenAmanha = () => p.evaluate((d) => Object.values(JSON.parse(localStorage.app_log_rows || "{}")).filter((r) => r.kind === "eaten" && r.day === d && !r.deleted).length, amanha);
 await p.click(".tl [data-act=comi] >> nth=0");
@@ -377,6 +378,19 @@ await p.waitForSelector(".bottle");
 await pausa(500);
 ok(/3 dias seguidos/.test(await p.textContent(".hoje-agua")), "a água mostra a sequência de 3 dias na meta");
 await shot("v3-41-sequencia");
+// painel: uma linha só no celular; com fonte grande, quebra em vez de espremer
+const painel = () => p.evaluate(() => { const r = (s) => document.querySelector(".painel " + s).getBoundingClientRect(); const a = r(".rings"), l = r(".lidos"), b = r(".bottle");
+  return { linha: a.right <= l.left && l.right <= b.left && b.top < a.bottom && l.top < a.bottom, cortado: [...document.querySelectorAll(".painel .lidos *")].some((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline"), sobra: document.documentElement.scrollWidth > innerWidth + 1 }; });
+for (const [w, fonte] of [[412, "100%"], [360, "100%"], [360, "130%"]]) {
+  await p.setViewportSize({ width: w, height: 915 });
+  await p.evaluate((f) => { document.documentElement.style.fontSize = f; }, fonte);
+  await pausa(300);
+  const v = await painel();
+  await shot(`v3-42-painel-${w}-${parseInt(fonte)}`);
+  ok((v.linha || fonte !== "100%") && !v.cortado && !v.sobra, `painel em ${w} px, fonte ${fonte}: ${v.linha ? "numa linha" : "quebra a linha"}, sem cortar`);
+}
+await p.evaluate(() => { document.documentElement.style.fontSize = ""; });
+await p.setViewportSize({ width: 412, height: 915 });
 
 // ---------- sintomas e tratamento (Fase 5) ----------
 const regsDe = (kind) => p.evaluate((kind) => Object.values(JSON.parse(localStorage.app_log_rows || "{}")).filter((r) => r.kind === kind && !r.deleted), kind);

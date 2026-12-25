@@ -77,7 +77,7 @@ export const gravarItem = (env, k, item) => gravarChave(env, k, JSON.stringify(i
 
 /** Todos os itens de um prefixo: { <id sem o prefixo>: item }. */
 export async function lerItens(env, prefixo) {
-  const { results } = await (await db(env)).prepare(`SELECT k, v FROM chaves WHERE substr(k, 1, ?) = ?`).bind(prefixo.length, prefixo).all();
+  const { results } = await (await db(env)).prepare(`SELECT k, v FROM chaves WHERE k >= ? AND k < ?`).bind(prefixo, prefixo.slice(0, -1) + String.fromCharCode(prefixo.charCodeAt(prefixo.length - 1) + 1)).all();
   return Object.fromEntries(results.map((r) => [r.k.slice(prefixo.length), JSON.parse(r.v)]));
 }
 
