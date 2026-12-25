@@ -453,10 +453,10 @@ const diasAtras = (n) => new Date(Date.now() - n * 864e5).toLocaleDateString("en
 await p.evaluate(async (inicio) => { const t = await fetch("/api/tratamento/rafael").then((r) => r.json()); await fetch("/api/tratamento/rafael", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...t, inicio }) }); }, diasAtras(26));
 await p.reload();
 await p.waitForSelector("[data-act=trat-parar]");
-await p.click("[data-act=trat-parar]");
+const gravouTrat = () => p.waitForResponse((r) => r.request().method() === "PUT" && r.url().includes("/api/tratamento/")); // a máquina do CI às vezes demora 1 s
+await Promise.all([gravouTrat(), p.click("[data-act=trat-parar]")]);
 await pausa(400);
-await p.click("[data-act=trat-estender]");
-await pausa(400);
+await Promise.all([gravouTrat(), p.click("[data-act=trat-estender]")]);
 const trat2 = await p.evaluate(() => fetch("/api/tratamento/rafael").then((r) => r.json()));
 ok(trat2.fim == null && trat2.dias === 42, "estender depois de 'parar no fim' desfaz o fim e soma 2 semanas");
 // o + só aparece no dia de hoje (anotar no dia certo)
